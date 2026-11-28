@@ -14,6 +14,7 @@ const blockquoteRuleBottomInset = 3;
 const blockquoteRuleMinimumHeight = 12;
 const blockquoteRuleTopBleed = 1;
 const blockquoteRuleWidth = 3;
+const dividerRuleThickness = 1;
 const headingRuleInsetY = 5;
 const headingRuleMinimumWidth = 2;
 const headingRuleThickness = 1;
@@ -130,4 +131,38 @@ function mergeBlockquoteRuleRects(current: LayoutRect, next: LayoutRect): Layout
     top,
     width: current.width,
   };
+}
+
+export function resolveDividerRules(
+  layout: DocumentLayout,
+  editorState: EditorState,
+  startIndex: number,
+  endIndex: number,
+  width: number,
+): LayoutRect[] {
+  const rules: LayoutRect[] = [];
+
+  for (let index = startIndex; index < endIndex; index += 1) {
+    const block = layout.blocks[index]!;
+
+    if (block.type !== "divider") {
+      continue;
+    }
+
+    const left = resolveBlockSurfaceLeft(
+      editorState.documentIndex,
+      { depth: block.depth, path: block.blockPath },
+      layout.options,
+    );
+    const right = width - layout.options.paddingX;
+
+    rules.push({
+      height: dividerRuleThickness,
+      left,
+      top: Math.round(block.top + (block.bottom - block.top - dividerRuleThickness) / 2),
+      width: right - left,
+    });
+  }
+
+  return rules;
 }

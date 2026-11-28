@@ -3,6 +3,8 @@
 // the pure completion detector operate on that path text.
 
 import { getCaretTextContext, type EditorState, type EditorSelectionRange } from "@/editor";
+import { editorStateSprig } from "../store";
+import { createParameterizedSprig } from "../store/core/computed";
 import {
   detectCompletionContext,
   equalCompletionItemLists,
@@ -15,6 +17,13 @@ import {
 export type DocumentCompletion = ActiveCompletion & {
   path: string;
 };
+
+export const documentCompletionSprig = createParameterizedSprig(
+  [editorStateSprig],
+  (_store, [completionSources]: readonly [CompletionSource[] | undefined], state) =>
+    resolveDocumentCompletionContext(state, completionSources),
+  equalDocumentCompletions,
+);
 
 export function resolveDocumentCompletionContext(
   state: EditorState,
@@ -51,7 +60,7 @@ export function equalDocumentCompletions(
   );
 }
 
-export type DocumentCompletionApplication =
+type DocumentCompletionApplication =
   | {
       kind: "mention";
       name: string;

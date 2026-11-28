@@ -5,7 +5,6 @@ import {
   createDocumentIndex,
   findEditorPathWithText,
   hasSameEditorTextPathShape,
-  indexedInlineText,
   metadataKeyPath,
   metadataValuePath,
   normalizeSelection,
@@ -70,11 +69,9 @@ Paragraph with [link](https://example.com), \`code\`, @[Jane Doe](user-123), and
     expect(paragraphInlines[3]?.node.type === "text" && paragraphInlines[3].node.marks).toEqual([
       "code",
     ]);
-    expect(paragraphInlines[5] ? indexedInlineText(paragraphInlines[5]) : null).toBe("\uFFFC");
     const mentionNode = paragraphInlines[5]?.node;
     expect(mentionNode?.type === "mention" && mentionNode.name).toBe("Jane Doe");
     expect(mentionNode?.type === "mention" && mentionNode.userId).toBe("user-123");
-    expect(paragraphInlines[7] ? indexedInlineText(paragraphInlines[7]) : null).toBe("\uFFFC");
     const imageNode = paragraphInlines[7]?.node;
     expect(imageNode?.type === "image" && imageNode.alt).toBe("alt text");
   });
@@ -87,12 +84,10 @@ Paragraph with [link](https://example.com), \`code\`, @[Jane Doe](user-123), and
       throw new Error("Expected paragraph container");
     }
 
-    const italicInline = (paragraph.inlines ?? []).find(
-      (inline) => indexedInlineText(inline) === "italic",
-    );
-    const boldInline = (paragraph.inlines ?? []).find(
-      (inline) => indexedInlineText(inline) === "bold",
-    );
+    const inlineWithText = (text: string) =>
+      paragraph.inlines?.find(({ end, start }) => paragraph.text.slice(start, end) === text);
+    const italicInline = inlineWithText("italic");
+    const boldInline = inlineWithText("bold");
 
     expect(italicInline?.node.type === "text" && italicInline.node.marks).toEqual(["italic"]);
     expect(boldInline?.node.type === "text" && boldInline.node.marks).toEqual(["bold"]);
@@ -106,8 +101,8 @@ Paragraph with [link](https://example.com), \`code\`, @[Jane Doe](user-123), and
       throw new Error("Expected paragraph container");
     }
 
-    const underlineInline = (paragraph.inlines ?? []).find(
-      (inline) => indexedInlineText(inline) === "underlined",
+    const underlineInline = paragraph.inlines?.find(
+      ({ end, start }) => paragraph.text.slice(start, end) === "underlined",
     );
 
     expect(underlineInline?.node.type === "text" && underlineInline.node.marks).toEqual([
@@ -224,8 +219,8 @@ const x = 1
     expect(resolveEditorTextAtPath(runtime, "root.1")).toBe("const x = 1");
     expect(resolveEditorTextAtPath(runtime, "root.2.rows.1.cells.1")).toBe("two");
     expect(resolveInlinesAtPath(runtime, "root.1")).toBeNull();
-    expect(resolveInlinesAtPath(runtime, "root.2.rows.1.cells.1")?.map(indexedInlineText)).toEqual([
-      "two",
+    expect(resolveInlinesAtPath(runtime, "root.2.rows.1.cells.1")).toMatchObject([
+      { node: { text: "two", type: "text" } },
     ]);
     expect(resolveIndexedText(runtime, "root.1")).toMatchObject({
       kind: "source",

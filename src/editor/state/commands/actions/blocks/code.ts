@@ -29,7 +29,7 @@ export function resolveCodeBlockLineBreak(ctx: CodeBlockContext): EditorStateAct
 // Blank lines are source content, so code blocks require two trailing blank
 // lines before Enter exits and trims the exit marker.
 function shouldExitCodeBlock(ctx: CodeBlockContext): boolean {
-  return ctx.atEnd && ctx.text.endsWith("\n\n");
+  return ctx.offset === ctx.text.length && ctx.text.endsWith("\n\n");
 }
 
 function insertCodeBlockSourceLineBreak(): EditorStateAction {

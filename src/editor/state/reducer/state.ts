@@ -18,7 +18,7 @@ import {
   type Block,
   type Document,
 } from "@/document";
-import { carryComments } from "../../anchors";
+import { carryComments } from "../../anchors/comments/carry";
 import { recordEditorEffects, takeEditorEffects, type EditorEffect } from "../effects";
 import {
   resolveActiveBlockKey,

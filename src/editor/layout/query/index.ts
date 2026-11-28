@@ -16,7 +16,6 @@ export {
   resolveOrderedListMarkerAnchor,
   resolveTaskCheckboxBounds,
   resolveUnorderedListMarkerBounds,
-  type InlineBounds,
   type ListMarkerTarget,
 } from "./line-visuals";
 
@@ -30,6 +29,7 @@ export {
   findDocumentLayoutBlockRange,
   findDocumentLayoutLineRange,
   findDocumentLayoutTableRowRange,
+  hasActiveResourcesInViewport,
   someVisibleDocumentLayoutLine,
 } from "./viewport-ranges";
 

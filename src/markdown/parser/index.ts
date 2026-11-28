@@ -4,20 +4,17 @@
  * `Document`. `parseFragment` bypasses the persistence-only concerns so
  * clipboard payloads don't silently lose a leading `---` to front-matter
  * detection or a trailing `:::documint-comments` to comment extraction. Block,
- * inline, table, and comment-directive parsing live in sibling modules.
- *
- * The `MarkdownLineCursor` primitive and the shared line helpers
- * (`currentLine`, `isBlankLine`) live here because every parser module
- * consumes them.
+ * inline, and table parsing live in sibling modules, and the comment directive
+ * in `../comments`.
  */
 
 import type { Document, DocumentMetadata, Fragment } from "@/document";
 import { createDocument, isPlainTextBlocks } from "@/document";
-import { lineFeed, type MarkdownOptions } from "../shared";
+import type { MarkdownOptions } from "../shared";
+import { extractCommentDirective } from "../comments";
 import { metadataFence, parseMetadataPreambleLines } from "../front-matter";
 import { parseBlocks } from "./blocks";
-import { extractCommentDirective } from "./comments";
-import { createMarkdownParseContext } from "./context";
+import { createCursor, createMarkdownParseContext, type MarkdownLineCursor } from "./context";
 
 export function parseDocument(source: string, options: MarkdownOptions = {}): Document {
   const cursor = createCursor(source);
@@ -88,36 +85,4 @@ function readMetadata(cursor: MarkdownLineCursor): DocumentMetadata | null {
 
   cursor.index = close + 1;
   return parseMetadataPreambleLines(cursor.lines.slice(1, close));
-}
-
-// --- Shared cursor and line helpers ---
-
-export type MarkdownLineCursor = {
-  index: number;
-  lines: string[];
-};
-
-function createCursor(source: string): MarkdownLineCursor {
-  const normalized = source.includes("\r") ? source.replace(/\r\n/g, lineFeed) : source;
-
-  return {
-    index: 0,
-    lines: normalized.split(lineFeed),
-  };
-}
-
-export function currentLine(cursor: MarkdownLineCursor) {
-  return cursor.lines[cursor.index] ?? "";
-}
-
-export function isBlankLine(line: string) {
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index];
-
-    if (character !== " " && character !== "\t") {
-      return false;
-    }
-  }
-
-  return true;
 }

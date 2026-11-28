@@ -10,8 +10,7 @@
 // subsystem only owns the text adapters between them and markdown source.
 
 export type { MarkdownOptions } from "./shared";
-export { serializeMetadataPreamble } from "./front-matter";
 
 export { parseDocument, parseFragment } from "./parser";
 
-export { serializeBlocks, serializeDocument, serializeFragment } from "./serializer";
+export { serializeDocument, serializeFragment } from "./serializer";

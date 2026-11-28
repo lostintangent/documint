@@ -1,4 +1,9 @@
-import { getCommentThreadUpdatedAt, isResolvedCommentThread, type CommentThread } from "@/document";
+import {
+  getCommentThreadUpdatedAt,
+  isResolvedCommentThread,
+  type CommentThread,
+  type Mark,
+} from "@/document";
 import {
   deleteSelection,
   toggleMark,
@@ -7,31 +12,35 @@ import {
 } from "@/editor";
 import type { MarkdownOptions } from "@/markdown";
 import {
+  Bold,
   Check,
   Clipboard,
   ClipboardPaste,
   Code,
   Copy,
+  Italic,
   MessageSquarePlus,
   Pencil,
   RotateCcw,
   Scissors,
+  Strikethrough,
+  Superscript,
   Trash2,
   Type,
+  Underline,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { CompletionSource } from "../../completions/completions";
-import type { DocumintAction } from "../../Documint";
 import { type DocumintStore, useDocumintStore, useEditorCommand } from "../../store";
 import { copySelectionAsMarkdown, pastePlainText } from "../../lib/clipboard";
 import { resolveMentionTargets } from "../../lib/mentions";
-import { resolvePresenceName } from "../../lib/presence";
 import { LeafButton } from "./core/LeafButton";
 import { LeafDivider } from "./core/LeafDivider";
 import { LeafInput } from "./core/input/LeafInput";
 import { LeafMarkdown } from "./core/LeafMarkdown";
 import { clx } from "./core/lib/clx";
-import { formattingMarkDescriptors, type FormattingMarkDescriptor } from "./core/lib/formatting";
+import { resolvePresenceName } from "./core/shared";
 import { LeafToolbar } from "./core/toolbar/LeafToolbar";
 
 type AnnotationLink = {
@@ -42,7 +51,6 @@ type AnnotationLink = {
 type AnnotationLeafBaseProps = {
   canMutateComments: boolean;
   completionSources?: CompletionSource[];
-  link: AnnotationLink | null;
   readOnly: boolean;
 };
 
@@ -51,19 +59,33 @@ type AnnotationCreateLeafProps = AnnotationLeafBaseProps & {
   markdownOptions?: MarkdownOptions;
   mode: "create";
   onCreateThread: (body: string) => void;
-  actions?: readonly DocumintAction<void>[];
+  actions?: readonly ToolbarAction[];
 };
 
 type AnnotationThreadLeafProps = AnnotationLeafBaseProps & {
   mode: "thread";
   animateInitialComment?: boolean;
   onDeleteComment: (commentIndex: number) => void;
+  link: AnnotationLink | null;
   onDeleteThread: () => void;
   onEditComment: (commentIndex: number, body: string) => void;
   onReply: (body: string) => void;
   onToggleResolved: () => void;
   presence?: EditorPresence | null;
   thread: CommentThread;
+};
+
+// A host action, already bound to the selection by `Documint`.
+type ToolbarAction = {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+};
+
+type FormattingMarkButton = {
+  icon: LucideIcon;
+  label: string;
+  mark: Mark;
 };
 
 type AnnotationLeafProps = AnnotationCreateLeafProps | AnnotationThreadLeafProps;
@@ -80,23 +102,23 @@ const ROW_CLASS = "flex justify-between items-center gap-2";
 const MESSAGE_CLASS =
   "grid gap-[0.55rem] not-last:pb-3 not-last:border-b not-last:border-b-leaf-divider";
 
-const leadingFormattingMarkButtons = formattingMarkDescriptors.filter(
-  (descriptor) => descriptor.group === "leading",
-);
-const trailingFormattingMarkButtons = formattingMarkDescriptors.filter(
-  (descriptor) => descriptor.group === "trailing",
-);
-const overflowFormattingMarkButtons = [
-  { group: "trailing", icon: Code, label: "Code", mark: "code" },
-  ...trailingFormattingMarkButtons,
-] satisfies readonly FormattingMarkDescriptor[];
+const leadingFormattingMarkButtons: readonly FormattingMarkButton[] = [
+  { icon: Bold, label: "Bold", mark: "bold" },
+  { icon: Italic, label: "Italic", mark: "italic" },
+  { icon: Underline, label: "Underline", mark: "underline" },
+];
+const overflowFormattingMarkButtons: readonly FormattingMarkButton[] = [
+  { icon: Code, label: "Code", mark: "code" },
+  { icon: Strikethrough, label: "Strikethrough", mark: "strikethrough" },
+  { icon: Superscript, label: "Superscript", mark: "superscript" },
+];
 
 export function AnnotationLeaf(props: AnnotationLeafProps) {
   const createMode = props.mode === "create";
   const createProps: AnnotationCreateLeafProps | null = props.mode === "create" ? props : null;
   const threadProps: AnnotationThreadLeafProps | null = props.mode === "thread" ? props : null;
   const canMutateComments = props.canMutateComments;
-  const link = props.link;
+  const link = threadProps?.link ?? null;
   const readOnly = props.readOnly;
   const thread = threadProps?.thread ?? null;
   const threadId = thread?.id ?? null;
@@ -310,7 +332,7 @@ export function AnnotationLeaf(props: AnnotationLeafProps) {
                   </div>
                 </div>
               ) : null}
-              {!createMode && link ? (
+              {link ? (
                 <>
                   <div className="grid gap-[0.3rem]">
                     {link.title ? (
@@ -425,7 +447,7 @@ function AnnotationCreateToolbar({
   onAddComment,
   readOnly,
 }: {
-  actions?: readonly DocumintAction<void>[];
+  actions?: readonly ToolbarAction[];
   canMutateComments: boolean;
   formatting: SelectionFormatting;
   markdownOptions?: MarkdownOptions;
@@ -443,7 +465,7 @@ function AnnotationCreateToolbar({
   const hasActiveOverflowFormattingMark = overflowFormattingMarkButtons.some((button) =>
     activeFormattingMarks.includes(button.mark),
   );
-  const renderFormattingMarkButton = (button: FormattingMarkDescriptor) => (
+  const renderFormattingMarkButton = (button: FormattingMarkButton) => (
     <LeafToolbar.Button
       active={activeFormattingMarks.includes(button.mark)}
       disabled={readOnly || !formattingSupported}
@@ -540,21 +562,19 @@ function AnnotationCreateToolbar({
             />
           ))}
         </LeafToolbar.Menu>
-        {actions.length > 0
-          ? [
-              <LeafToolbar.Divider key="actions-divider" />,
-              ...actions.map((action, index) => {
-                return (
-                  <LeafToolbar.Button
-                    icon={action.icon}
-                    key={`${action.label}:${index}`}
-                    label={action.label}
-                    onClick={() => action.onClick()}
-                  />
-                );
-              }),
-            ]
-          : null}
+        {actions.length > 0 ? (
+          <>
+            <LeafToolbar.Divider />
+            {actions.map((action, index) => (
+              <LeafToolbar.Button
+                icon={action.icon}
+                key={`${action.label}:${index}`}
+                label={action.label}
+                onClick={() => action.onClick()}
+              />
+            ))}
+          </>
+        ) : null}
       </LeafToolbar>
     </div>
   );

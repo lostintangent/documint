@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 const ACTIVITY_IDLE_DELAY_MS = 600;
 
-export type IdleState = {
+type IdleState = {
   activeAt: number | null;
   resolveAnimationTime: (now?: number) => number;
   isActive: () => boolean;

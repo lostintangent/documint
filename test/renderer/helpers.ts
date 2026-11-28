@@ -6,7 +6,7 @@ import {
   resolveIndexedBlockContainingPath,
   type EditorState,
 } from "@/editor/state";
-import { lightTheme, resolveEditorTheme } from "@/component/lib/themes";
+import { lightTheme, resolveEditorTheme } from "@/renderer";
 import { parseDocument } from "@/markdown";
 import {
   createDocumentFrame,
@@ -297,7 +297,7 @@ export class RecordingCanvasContext {
     this.pendingPath.push({ kind: "moveTo", x, y });
   }
 
-  rect() {}
+  rect(_x: number, _y: number, _width: number, _height: number) {}
 
   restore() {
     const state = this.stateStack.pop();

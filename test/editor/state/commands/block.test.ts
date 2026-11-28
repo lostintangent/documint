@@ -8,7 +8,7 @@ import {
   indent,
   insertLineBreak,
   insertText,
-  undoEditorState,
+  undo,
 } from "@/editor/state";
 import { getPath, getPathByType, placeAt, selectIn, setup, toMarkdown } from "../../helpers";
 
@@ -226,7 +226,7 @@ describe("Block commands", () => {
       expect(toMarkdown(state)).toBe(expected);
       expect(caret?.text).toBe(text.slice(offset));
       expect(state.selection.focus.offset).toBe(0);
-      expect(toMarkdown(undoEditorState(state))).toBe(source);
+      expect(toMarkdown(undo(state))).toBe(source);
     },
   );
 
@@ -673,8 +673,18 @@ describe("Block commands", () => {
     expect(state.selection.focus.offset).toBe("bravo".length);
   });
 
+  test("unwraps one level of a nested blockquote on backspace at start", () => {
+    let state = setup("> > alpha\n");
+
+    state = placeAt(state, getPath(state, "alpha"), 0);
+    state = deleteBackward(state) ?? state;
+
+    expect(toMarkdown(state)).toBe("> alpha\n");
+  });
+
   test.each([
     ["a block", "First\n\nSecond\n", "Second", "FirstSecond", "FirstSecond\n"],
+    ["a nested quote", "> alpha\n>\n> > beta\n", "beta", "alphabeta", "> alphabeta\n"],
     [
       "a block after an empty quote",
       "alpha\n\n>\n\nbeta\n",
@@ -730,6 +740,21 @@ describe("Block commands", () => {
       expect(state.selection.focus.path).toBe(survivor.path);
       expect(state.selection.focus.offset).toBe("alpha".length);
     });
+
+    test.each([
+      ["backspace at start of", "alpha\n\n---\n\n<div>\n</div>\n", deleteBackward, "start"],
+      ["forward delete at end of", "<div>\n</div>\n\n---\n\nalpha\n", deleteForward, "end"],
+    ] as const)(
+      "%s a raw block next to a divider removes the divider",
+      (_, markdown, command, edge) => {
+        let state = setup(markdown);
+
+        state = placeAt(state, getPathByType(state, "raw"), edge);
+        state = command(state) ?? state;
+
+        expect(toMarkdown(state)).toBe(markdown.replace("---\n\n", ""));
+      },
+    );
 
     test("backspace through consecutive dividers removes one at a time", () => {
       let state = setup("alpha\n\n---\n\n---\n\nbeta\n");

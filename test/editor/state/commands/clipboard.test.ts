@@ -128,6 +128,13 @@ describe("Headings", () => {
       "alpha \n\n# H\n\nbeta\n",
     );
   });
+
+  // A heading is one markdown line, so pasted lines land as line breaks.
+  test("paste: lines join with line breaks", () => {
+    expect(pasteInto("# one\n", { text: "one", offset: 2 }, "fish\nchips")).toBe(
+      "# onfish<br>chipse\n",
+    );
+  });
 });
 
 describe("Lists", () => {
@@ -404,7 +411,22 @@ describe("Tables", () => {
     ).toBe("| A | B |\n| --- | --- |\n| one | twosub |\n");
   });
 
-  test("paste: cross-path selection touching a table flattens the same way in reverse", () => {
+  // A table row is one markdown line, so pasted lines land as line breaks.
+  test.each([
+    ["lines", "[one](u)", "fish\nchips", "[onfish<br>chipse](u)"],
+    ["paragraphs", "[one](u)", "fish\n\nchips", "[onfish<br>chipse](u)"],
+    ["marked lines", "one", "*fish*\nchips", "on*fish*<br>chipse"],
+  ])("paste: %s into a cell join with line breaks", (_, cell, source, pasted) => {
+    expect(
+      pasteInto(
+        `| A | B |\n| --- | --- |\n| ${cell} | two |\n`,
+        { text: "one", offset: 2 },
+        source,
+      ),
+    ).toBe(`| A | B |\n| --- | --- |\n| ${pasted} | two |\n`);
+  });
+
+  test("paste: a range from a paragraph into a cell flattens the same way and keeps the table", () => {
     const state = setup("alpha\n\n| A | B |\n| --- | --- |\n| one | two |\n\nomega\n");
     const paragraph = getPath(state, "alpha");
     const cell = getPath(state, "one");
@@ -416,7 +438,7 @@ describe("Tables", () => {
     const next = pasteFragment(selected, fragment, "- x\n- y\n");
 
     expect(next).not.toBeNull();
-    expect(toMarkdown(next!)).toBe("alx\ny\n\nomega\n");
+    expect(toMarkdown(next!)).toBe("alx\ny\n\n|  |  |\n| --- | --- |\n| ne | two |\n\nomega\n");
   });
 
   test("paste: full table selection applies structural blocks", () => {

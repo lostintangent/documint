@@ -16,7 +16,7 @@
 //
 // Commands never reach into reducer internals.
 
-import { dispatch, redoEditorState, setSelection, undoEditorState } from "../reducer/state";
+import { dispatch, setSelection } from "../reducer/state";
 import {
   resolveDocumentTextPathBoundary,
   resolveEditorTextAtPath,
@@ -35,7 +35,7 @@ import {
 } from "./context";
 import type { EditorState, EditorStateAction } from "../types";
 import { resolveMetadataSelectionContext, type EditorSelectionRange } from "../selection";
-import { createCommentThreadForSelection, getCommentState } from "../../anchors";
+import { createCommentThreadForSelection, getCommentState } from "../../anchors/comments";
 import {
   insertInlines,
   removeInlineLink,
@@ -127,10 +127,6 @@ export const insertSoftLineBreak = makeCommand(
     },
 );
 
-export const replaceSelection = makeCommand((state, text: string): EditorStateAction =>
-  resolveSelectionTextReplacement(state.documentIndex, state.selection, text),
-);
-
 export const replaceTextRange = makeCommand(
   (state, startOffset: number, endOffset: number, text: string) => {
     const path = state.selection.focus.path;
@@ -140,7 +136,9 @@ export const replaceTextRange = makeCommand(
   },
 );
 
-export const deleteSelection = (state: EditorState) => replaceSelection(state, "");
+export const deleteSelection = makeCommand((state) =>
+  resolveSelectionTextReplacement(state.documentIndex, state.selection, ""),
+);
 
 export const deleteBackward = makeCommand((state) => resolveDeletion(state, "backward"));
 
@@ -293,9 +291,7 @@ export const resizeImage = makeCommand(
 
 // --- History ---
 
-export const undo = (state: EditorState) => undoEditorState(state);
-
-export const redo = (state: EditorState) => redoEditorState(state);
+export { redoEditorState as redo, undoEditorState as undo } from "../reducer/state";
 
 // --- Structural operations (indent / dedent) ---
 

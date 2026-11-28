@@ -12,7 +12,7 @@ import {
 import { target } from "../../../selection";
 import type { EditorStateAction } from "../../../types";
 import type { BlockquoteTextBlockContext, RootTextBlockContext } from "../../context";
-import { sliceInlineChildren } from "../inlines/shared";
+import { sliceInlineChildren } from "../../../reducer/inlines";
 import { spliceAt } from "./shared";
 
 // Block-level action resolvers that aren't specific to lists, tables, or code

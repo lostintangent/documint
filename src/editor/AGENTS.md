@@ -12,6 +12,7 @@ This is the capability layer. It owns editing semantics and geometry algorithms.
 - **Layout owns shared geometry.** Geometry needed by paint plus navigation, hit testing, anchors, or virtualization belongs in layout. Paint-only visible-slice drawables belong in renderer frames; per-line, document-stable values that multiple consumers need should be promoted into `LayoutLine`.
 - **Public APIs should raise altitude.** Prefer adding one semantic editor capability over making component code pass hidden dependency bundles through raw subsystem internals.
 - **Shared policy has one owner.** Text movement, anchor resolution, geometry, and paint policy should live in the subsystem that can make all consumers agree.
+- **Sibling imports stay acyclic.** `state` carries comments through `anchors/comments`, while `anchors` and `layout` read `state`. So `state` and `anchors` import each other's submodules rather than a barrel, and `anchors/comments` reads layout only through `layout/query` leaves. A barrel import there pulls commands or layout back in and closes a runtime cycle.
 
 ## Subsystem Map
 

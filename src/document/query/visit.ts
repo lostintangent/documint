@@ -7,8 +7,9 @@
 // so a node's path here is the same structural address used by anchors and the
 // editor index.
 
-import { getBlockChildren, rebuildBlockChildren } from "../model/containers";
+import { rebuildBlockChildren } from "../build/builders";
 import { childContainerPath, indexedPath, tableCellPath, tableRowPath } from "../model/paths";
+import { getBlockChildren } from "../model/types";
 import type { Block, Document, Inline, TableBlock, TableCell, TableRow } from "../model/types";
 
 type VisitControl = "skip" | "stop" | void;

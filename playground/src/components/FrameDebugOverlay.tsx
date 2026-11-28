@@ -2,15 +2,7 @@ import { useEffect, useRef } from "react";
 import type { DocumentFrame } from "@/renderer";
 import { RENDER_FRAME_EVENT, type RenderFrameEvent } from "@/component/lib/diagnostics";
 
-type DocumentFrameLine = DocumentFrame["lines"][number];
 type DebugRect = { height: number; left: number; top: number; width: number };
-type DebugRectRow = {
-  fillStyle: string | null;
-  rect: DebugRect;
-  strokeStyle: string;
-};
-type DebugLinePhase = (line: DocumentFrameLine) => Iterable<DebugRectRow>;
-type DebugPhase = (frame: DocumentFrame) => Iterable<DebugRectRow>;
 
 const debugColors = {
   activeBlock: {
@@ -56,15 +48,6 @@ const textSegmentStrokeByAtom = {
   resource: "rgba(20, 184, 166, 0.86)",
   text: "rgba(59, 130, 246, 0.44)",
 } satisfies Record<DocumentFrame["lines"][number]["segments"][number]["atom"], string>;
-const debugPhases: readonly DebugPhase[] = [
-  mapFrameLines(lineBounds),
-  mapFrameLines(lineBackgrounds),
-  containerBackgrounds,
-  mapFrameLines(lineRanges),
-  mapFrameLines(textSegments),
-  mapFrameLines(listMarkers),
-  chrome,
-] as const;
 
 export function FrameDebugOverlay({ enabled }: { enabled: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -104,11 +87,84 @@ function paintDebugOverlay(canvas: HTMLCanvasElement | null, renderFrame: Render
   }
 
   const context = prepareDebugCanvas(canvas, renderFrame);
+  const { chrome, lines } = renderFrame.frame;
 
-  for (const phase of debugPhases) {
-    for (const row of phase(renderFrame.frame)) {
-      paintDebugRectRow(context, row);
+  // Each layer paints across every line before the next one starts, so later
+  // layers stay on top.
+  for (const line of lines) {
+    strokeDebugRect(context, debugColors.lineBounds, line.layoutLine);
+  }
+
+  for (const line of lines) {
+    if (line.activeBlockBackground) {
+      fillDebugRect(context, debugColors.activeBlock, line.activeBlockBackground.rect);
     }
+  }
+
+  for (const surface of chrome.codeBlockSurfaces) {
+    if (surface.activeBlockBackground) {
+      fillDebugRect(context, debugColors.activeBlock, surface.activeBlockBackground.rect);
+    }
+    fillDebugRect(context, debugColors.container, surface.rect);
+  }
+
+  for (const cell of chrome.tableCells) {
+    fillDebugRect(context, debugColors.container, cell.rect);
+  }
+
+  for (const line of lines) {
+    if (line.selectionHighlight) {
+      fillDebugRect(context, debugColors.selection, line.selectionHighlight.rect);
+    }
+    for (const comment of line.commentHighlights) {
+      fillDebugRect(context, debugColors.comment, comment.rect);
+    }
+  }
+
+  for (const { layoutLine, segments } of lines) {
+    for (const segment of segments) {
+      strokeDebugRect(context, textSegmentStrokeByAtom[segment.atom], {
+        height: layoutLine.height,
+        left: segment.left,
+        top: layoutLine.top,
+        width: segment.right - segment.left,
+      });
+    }
+  }
+
+  for (const { listMarker: marker } of lines) {
+    if (marker) {
+      fillDebugRect(
+        context,
+        debugColors.listMarker,
+        marker.kind === "ordered"
+          ? { height: 14, left: marker.anchorX - 14, top: marker.textBaseline - 12, width: 14 }
+          : marker.rect,
+      );
+    }
+  }
+
+  if (chrome.activeTableCellGeometry) {
+    for (const band of chrome.activeTableCellGeometry.bands) {
+      fillDebugRect(context, debugColors.activeTableBand, band);
+    }
+    strokeDebugRect(
+      context,
+      debugColors.activeTableBorder,
+      chrome.activeTableCellGeometry.borderRect,
+    );
+  }
+
+  for (const rule of chrome.dividerRules) {
+    strokeDebugRect(context, debugColors.dividerRule, rule);
+  }
+
+  for (const rule of chrome.headingRules.values()) {
+    fillDebugRect(context, debugColors.headingRule, rule);
+  }
+
+  for (const rule of chrome.blockquoteRules.values()) {
+    fillDebugRect(context, debugColors.blockquoteRule, rule.rect);
   }
 }
 
@@ -138,124 +194,17 @@ function prepareDebugCanvas(canvas: HTMLCanvasElement, renderFrame: RenderFrameE
   return context;
 }
 
-function mapFrameLines(linePhase: DebugLinePhase): DebugPhase {
-  return function* frameLinePhase(frame) {
-    for (const line of frame.lines) {
-      yield* linePhase(line);
-    }
-  };
-}
-
-function* lineBounds(line: DocumentFrameLine): Iterable<DebugRectRow> {
-  yield debugStroke(debugColors.lineBounds, line.layoutLine);
-}
-
-function* lineBackgrounds(line: DocumentFrameLine): Iterable<DebugRectRow> {
-  if (line.activeBlockBackground) {
-    yield debugFill(debugColors.activeBlock, line.activeBlockBackground.rect);
-  }
-}
-
-function* containerBackgrounds(frame: DocumentFrame): Iterable<DebugRectRow> {
-  for (const surface of frame.chrome.codeBlockSurfaces) {
-    if (surface.activeBlockBackground) {
-      yield debugFill(debugColors.activeBlock, surface.activeBlockBackground.rect);
-    }
-    yield debugFill(debugColors.container, surface.rect);
-  }
-
-  for (const cell of frame.chrome.tableCells) {
-    yield debugFill(debugColors.container, cell.rect);
-  }
-}
-
-function* lineRanges(line: DocumentFrameLine): Iterable<DebugRectRow> {
-  if (line.selectionHighlight) {
-    yield debugFill(debugColors.selection, line.selectionHighlight.rect);
-  }
-  for (const comment of line.commentHighlights) {
-    yield debugFill(debugColors.comment, comment.rect);
-  }
-}
-
-function* textSegments(line: DocumentFrameLine): Iterable<DebugRectRow> {
-  for (const segment of line.segments) {
-    yield debugStroke(textSegmentStrokeByAtom[segment.atom], {
-      height: line.layoutLine.height,
-      left: segment.left,
-      top: line.layoutLine.top,
-      width: segment.right - segment.left,
-    });
-  }
-}
-
-function* listMarkers(line: DocumentFrameLine): Iterable<DebugRectRow> {
-  const marker = line.listMarker;
-  if (!marker) {
-    return;
-  }
-
-  if (marker.kind === "ordered") {
-    yield debugFill(debugColors.listMarker, {
-      height: 14,
-      left: marker.anchorX - 14,
-      top: marker.textBaseline - 12,
-      width: 14,
-    });
-    return;
-  }
-
-  yield debugFill(debugColors.listMarker, marker.rect);
-}
-
-function* chrome(frame: DocumentFrame): Iterable<DebugRectRow> {
-  const activeTableCellGeometry = frame.chrome.activeTableCellGeometry;
-
-  if (activeTableCellGeometry) {
-    for (const band of activeTableCellGeometry.bands) {
-      yield debugFill(debugColors.activeTableBand, band);
-    }
-    yield debugStroke(debugColors.activeTableBorder, activeTableCellGeometry.borderRect);
-  }
-
-  for (const rule of frame.chrome.dividerRules) {
-    yield debugStroke(debugColors.dividerRule, rule);
-  }
-
-  for (const rule of frame.chrome.headingRules.values()) {
-    yield debugFill(debugColors.headingRule, rule);
-  }
-
-  for (const rule of frame.chrome.blockquoteRules.values()) {
-    yield debugFill(debugColors.blockquoteRule, rule.rect);
-  }
-}
-
-function debugFill(colors: { fill: string; stroke: string }, rect: DebugRect): DebugRectRow {
-  return {
-    fillStyle: colors.fill,
-    rect,
-    strokeStyle: colors.stroke,
-  };
-}
-
-function debugStroke(strokeStyle: string, rect: DebugRect): DebugRectRow {
-  return {
-    fillStyle: null,
-    rect,
-    strokeStyle,
-  };
-}
-
-function paintDebugRectRow(
+function fillDebugRect(
   context: CanvasRenderingContext2D,
-  { fillStyle, rect, strokeStyle }: DebugRectRow,
+  colors: { fill: string; stroke: string },
+  rect: DebugRect,
 ) {
-  if (fillStyle) {
-    context.fillStyle = fillStyle;
-    context.fillRect(rect.left, rect.top, rect.width, rect.height);
-  }
+  context.fillStyle = colors.fill;
+  context.fillRect(rect.left, rect.top, rect.width, rect.height);
+  strokeDebugRect(context, colors.stroke, rect);
+}
 
+function strokeDebugRect(context: CanvasRenderingContext2D, strokeStyle: string, rect: DebugRect) {
   context.strokeStyle = strokeStyle;
   context.strokeRect(rect.left, rect.top, rect.width, rect.height);
 }

@@ -1,7 +1,7 @@
 // Shared compact toolbar for leaf chrome. Houses icon buttons, vertical
 // dividers, and dropdown menus with optional separators. Stays in one
-// file because the compound API and its internal views are small, tightly
-// coupled, and easier to read together than split apart.
+// file because the compound parts are small, tightly coupled, and easier
+// to read together than split apart.
 //
 // Callers write declarative JSX:
 //
@@ -15,26 +15,31 @@
 //     </LeafToolbar.Menu>
 //   </LeafToolbar>
 //
-// The `LeafToolbar.*` sub-components are zero-render markers. The root
-// inspects each child's `type` reference, identifies which marker it
-// matches, and routes to the matching internal View component.
+// Each `LeafToolbar.*` part renders itself, so callers can group parts in
+// fragments. A menu hands its select-and-close callback to its items
+// through `MenuSelectContext`.
 
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import {
-  Children,
-  isValidElement,
+  createContext,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { LeafDivider } from "../LeafDivider";
-import { getVisualViewportMetrics, resolveHorizontalOffset } from "../../../anchors/placement";
+import {
+  getVisualViewportMetrics,
+  resolveHorizontalOffset,
+  resolveVerticalPlacement,
+} from "../../../anchors/placement";
 import { LeafButton } from "../LeafButton";
 import { clx } from "../lib/clx";
+import { equalShallowObject } from "../../../../store/core/equality";
 
 /* === Public compound API === */
 
@@ -69,59 +74,13 @@ type LeafToolbarMenuItemProps = {
   value: string;
 };
 
+const MenuSelectContext = createContext((_value: string) => {});
+
 function LeafToolbarRoot({ children }: LeafToolbarProps) {
-  return (
-    <div className="py-1.5 px-2.5 flex items-center gap-2">
-      {Children.map(children, renderToolbarChild)}
-    </div>
-  );
+  return <div className="py-1.5 px-2.5 flex items-center gap-2">{children}</div>;
 }
 
-// Compound-API marker stubs. They render nothing on their own —
-// `renderToolbarChild` / `renderToolbarMenuChild` identify them by
-// reference and route to the matching internal View.
-function LeafToolbarButton(_props: LeafToolbarButtonProps) {
-  return null;
-}
-function LeafToolbarDivider() {
-  return null;
-}
-function LeafToolbarMenu(_props: LeafToolbarMenuProps) {
-  return null;
-}
-function LeafToolbarMenuItem(_props: LeafToolbarMenuItemProps) {
-  return null;
-}
-function LeafToolbarMenuDivider() {
-  return null;
-}
-
-export const LeafToolbar = Object.assign(LeafToolbarRoot, {
-  Button: LeafToolbarButton,
-  Divider: LeafToolbarDivider,
-  Menu: LeafToolbarMenu,
-  MenuDivider: LeafToolbarMenuDivider,
-  MenuItem: LeafToolbarMenuItem,
-});
-
-/* === Internal views === */
-
-function renderToolbarChild(child: ReactNode) {
-  if (!isValidElement(child)) return null;
-
-  if (child.type === LeafToolbarButton) {
-    return <LeafToolbarIconButton {...(child.props as LeafToolbarButtonProps)} />;
-  }
-  if (child.type === LeafToolbarDivider) {
-    return <LeafDivider orientation="vertical" />;
-  }
-  if (child.type === LeafToolbarMenu) {
-    return <LeafToolbarMenuView {...(child.props as LeafToolbarMenuProps)} />;
-  }
-  return null;
-}
-
-function LeafToolbarIconButton({
+function LeafToolbarButton({
   active = false,
   className,
   disabled = false,
@@ -136,20 +95,17 @@ function LeafToolbarIconButton({
       disabled={disabled}
       icon={icon}
       iconSize={15}
-      onClick={suppressToolbarEvent}
-      onPointerDown={(event) => {
-        suppressToolbarEvent(event);
-
-        if (!disabled && isPrimaryPointer(event)) {
-          onClick();
-        }
-      }}
       title={label}
+      {...toolbarPressHandlers(disabled, onClick)}
     />
   );
 }
 
-function LeafToolbarMenuView({
+function LeafToolbarDivider() {
+  return <LeafDivider orientation="vertical" />;
+}
+
+function LeafToolbarMenu({
   active = false,
   children,
   className,
@@ -161,44 +117,48 @@ function LeafToolbarMenuView({
   const menuShellRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [menuHorizontalOffset, setMenuHorizontalOffset] = useState<number | null>(null);
+  const [menuPlacement, setMenuPlacement] = useState<MenuPlacement | null>(null);
 
-  if (!isOpen && menuHorizontalOffset !== null) {
-    setMenuHorizontalOffset(null);
+  if (!isOpen && menuPlacement !== null) {
+    setMenuPlacement(null);
   }
 
   if (disabled && isOpen) {
     setIsOpen(false);
   }
 
-  // Horizontal placement. The popover renders twice on open: first
+  // Placement. The popover renders twice on open: first
   // `position: fixed; visibility: hidden` so we can read its rendered
-  // width (see `resolveMenuPlacementStyle(null)`), then re-rendered at
-  // the computed `left` offset. `useLayoutEffect` runs the measurement
-  // before paint so the user never sees the off-screen first pass.
+  // size (see `resolveMenuPlacementStyle(null)`), then re-rendered at
+  // the computed `left` offset, below the trigger or flipped above it
+  // when it doesn't fit. `useLayoutEffect` runs the measurement before
+  // paint so the user never sees the off-screen first pass.
   useLayoutEffect(() => {
     if (!isOpen) return;
 
-    const updateMenuHorizontalOffset = () => {
+    const updateMenuPlacement = () => {
       const menuShell = menuShellRef.current;
       const menu = menuRef.current;
       if (!menuShell || !menu) return;
-      setMenuHorizontalOffset(resolveMenuHorizontalOffset(menuShell, menu));
+      const next = resolveMenuPlacement(menuShell, menu);
+      setMenuPlacement((current) =>
+        current && equalShallowObject(current, next) ? current : next,
+      );
     };
 
     const menu = menuRef.current;
     if (!menu) return;
 
-    const resizeObserver = new ResizeObserver(updateMenuHorizontalOffset);
+    const resizeObserver = new ResizeObserver(updateMenuPlacement);
     resizeObserver.observe(menu);
-    updateMenuHorizontalOffset();
-    window.visualViewport?.addEventListener("resize", updateMenuHorizontalOffset);
-    window.addEventListener("resize", updateMenuHorizontalOffset);
+    updateMenuPlacement();
+    window.visualViewport?.addEventListener("resize", updateMenuPlacement);
+    window.addEventListener("resize", updateMenuPlacement);
 
     return () => {
       resizeObserver.disconnect();
-      window.visualViewport?.removeEventListener("resize", updateMenuHorizontalOffset);
-      window.removeEventListener("resize", updateMenuHorizontalOffset);
+      window.visualViewport?.removeEventListener("resize", updateMenuPlacement);
+      window.removeEventListener("resize", updateMenuPlacement);
     };
   }, [isOpen]);
 
@@ -224,104 +184,64 @@ function LeafToolbarMenuView({
 
   return (
     <div className="relative inline-flex items-center" ref={menuShellRef}>
-      <LeafToolbarMenuButton
-        className={className}
+      <LeafButton
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        aria-pressed={active}
+        // Show active state whenever the menu is open OR the action it
+        // represents is currently active (e.g. a formatting mark applied).
+        active={isOpen || active}
+        className={clx("gap-1", className)}
         disabled={disabled}
         icon={icon}
-        isActive={active}
-        isOpen={isOpen}
-        label={label}
-        onClick={() => setIsOpen((open) => !open)}
-      />
+        iconSize={15}
+        title={label}
+        {...toolbarPressHandlers(disabled, () => setIsOpen((open) => !open))}
+      >
+        <ChevronDown
+          className={clx(
+            "transition-transform duration-150 ease-in-out will-change-transform",
+            isOpen && "rotate-180",
+          )}
+          size={13}
+          strokeWidth={2.2}
+        />
+      </LeafButton>
       {isOpen && (
         <div
           className={MENU_SURFACE_CLASS}
           ref={menuRef}
           role="menu"
-          style={resolveMenuPlacementStyle(menuHorizontalOffset)}
+          style={resolveMenuPlacementStyle(menuPlacement)}
         >
-          {Children.map(children, (child) =>
-            renderToolbarMenuChild(child, (value) => {
+          <MenuSelectContext.Provider
+            value={(value) => {
               setIsOpen(false);
               onSelect(value);
-            }),
-          )}
+            }}
+          >
+            {children}
+          </MenuSelectContext.Provider>
         </div>
       )}
     </div>
   );
 }
 
-function LeafToolbarMenuButton({
-  className,
-  disabled,
-  icon: Icon,
-  isActive,
-  isOpen,
-  label,
-  onClick,
-}: {
-  className?: string;
-  disabled: boolean;
-  icon: LucideIcon;
-  isActive: boolean;
-  isOpen: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <LeafButton
-      aria-expanded={isOpen}
-      aria-haspopup="menu"
-      aria-pressed={isActive}
-      // Show active state whenever the menu is open OR the action it
-      // represents is currently active (e.g. a formatting mark applied).
-      active={isOpen || isActive}
-      className={clx("gap-1", className)}
-      disabled={disabled}
-      icon={Icon}
-      iconSize={15}
-      onClick={suppressToolbarEvent}
-      onPointerDown={(event) => {
-        suppressToolbarEvent(event);
-
-        if (!disabled && isPrimaryPointer(event)) {
-          onClick();
-        }
-      }}
-      title={label}
-    >
-      <ChevronDown
-        className={clx(
-          "transition-transform duration-150 ease-in-out will-change-transform",
-          isOpen && "rotate-180",
-        )}
-        size={13}
-        strokeWidth={2.2}
-      />
-    </LeafButton>
-  );
-}
-
-function renderToolbarMenuChild(child: ReactNode, onSelect: (value: string) => void) {
-  if (!isValidElement(child)) return null;
-
-  if (child.type === LeafToolbarMenuDivider) return <LeafDivider />;
-  if (child.type !== LeafToolbarMenuItem) return null;
-
-  const {
-    active = false,
-    disabled = false,
-    icon: Icon,
-    text,
-    value,
-  } = child.props as LeafToolbarMenuItemProps;
+function LeafToolbarMenuItem({
+  active = false,
+  disabled = false,
+  icon,
+  text,
+  value,
+}: LeafToolbarMenuItemProps) {
+  const onSelect = useContext(MenuSelectContext);
 
   return (
     <LeafButton
       active={active}
       disabled={disabled}
-      icon={Icon}
+      icon={icon}
       iconSize={15}
       label={text}
       onClick={(event) => {
@@ -334,13 +254,25 @@ function renderToolbarMenuChild(child: ReactNode, onSelect: (value: string) => v
   );
 }
 
+function LeafToolbarMenuDivider() {
+  return <LeafDivider />;
+}
+
+export const LeafToolbar = Object.assign(LeafToolbarRoot, {
+  Button: LeafToolbarButton,
+  Divider: LeafToolbarDivider,
+  Menu: LeafToolbarMenu,
+  MenuDivider: LeafToolbarMenuDivider,
+  MenuItem: LeafToolbarMenuItem,
+});
+
 /* === Utilities === */
 
-// Menu surface styling. Offset from the toolbar button by 0.625rem
-// (matches `top-2.5`) via `calc(100%+...)` so the menu floats just
-// below the trigger across button heights.
+// Pixel gap between the trigger and the menu, on whichever side it opens.
+const MENU_GAP = 10;
+
 const MENU_SURFACE_CLASS =
-  "absolute top-[calc(100%+0.625rem)] left-0 grid gap-1 w-max p-1.5 border border-leaf-border rounded-xl bg-leaf-bg [box-shadow:var(--documint-leaf-shadow)] text-sm";
+  "absolute left-0 grid gap-1 w-max p-1.5 border border-leaf-border rounded-xl bg-leaf-bg [box-shadow:var(--documint-leaf-shadow)] text-sm";
 
 // Suppresses the browser's default click handling so the toolbar's own
 // pointerdown logic owns the interaction (avoids stealing focus from
@@ -353,25 +285,47 @@ const suppressToolbarEvent = (event: {
   event.stopPropagation();
 };
 
-// Filters out secondary mouse buttons and multi-touch pointers so the
-// toolbar reacts only to the primary tap/click.
-const isPrimaryPointer = (event: ReactPointerEvent<HTMLButtonElement>) =>
-  event.isPrimary && event.button === 0;
+// Buttons act on pointerdown and swallow the click. Only the primary
+// tap/click counts, never secondary buttons or extra touch pointers.
+function toolbarPressHandlers(disabled: boolean, onPress: () => void) {
+  return {
+    onClick: suppressToolbarEvent,
+    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      suppressToolbarEvent(event);
 
-function resolveMenuHorizontalOffset(menuShell: HTMLElement, menu: HTMLElement): number {
-  const viewport = getVisualViewportMetrics();
-
-  return resolveHorizontalOffset({
-    anchorViewportLeft: menuShell.getBoundingClientRect().left - viewport.offsetLeft,
-    floatingWidth: menu.getBoundingClientRect().width,
-  });
+      if (!disabled && event.isPrimary && event.button === 0) {
+        onPress();
+      }
+    },
+  };
 }
 
-// During the first measurement pass `menuHorizontalOffset` is null;
-// position the menu off-screen-but-rendered so its width is readable
-// without flashing.
-function resolveMenuPlacementStyle(horizontalOffset: number | null): CSSProperties {
-  if (horizontalOffset === null) {
+type MenuPlacement = {
+  horizontalOffset: number;
+  verticalPlacement: "above" | "below";
+};
+
+function resolveMenuPlacement(menuShell: HTMLElement, menu: HTMLElement): MenuPlacement {
+  const viewport = getVisualViewportMetrics();
+  const triggerRect = menuShell.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+
+  return {
+    horizontalOffset: resolveHorizontalOffset({
+      anchorViewportLeft: triggerRect.left - viewport.offsetLeft,
+      floatingWidth: menuRect.width,
+    }),
+    verticalPlacement: resolveVerticalPlacement({
+      anchorViewportTop: triggerRect.bottom - viewport.offsetTop,
+      floatingHeight: menuRect.height + MENU_GAP,
+    }),
+  };
+}
+
+// During the first measurement pass `placement` is null; position the
+// menu off-screen-but-rendered so its size is readable without flashing.
+function resolveMenuPlacementStyle(placement: MenuPlacement | null): CSSProperties {
+  if (placement === null) {
     return {
       left: 0,
       position: "fixed",
@@ -380,5 +334,9 @@ function resolveMenuPlacementStyle(horizontalOffset: number | null): CSSProperti
     };
   }
 
-  return { left: `${horizontalOffset}px` };
+  const offset = `calc(100% + ${MENU_GAP}px)`;
+  return {
+    left: `${placement.horizontalOffset}px`,
+    ...(placement.verticalPlacement === "above" ? { bottom: offset } : { top: offset }),
+  };
 }

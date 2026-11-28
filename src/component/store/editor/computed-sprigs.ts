@@ -1,6 +1,5 @@
 import {
   getCommentState,
-  getSelectionContext,
   getSelectionFormatting,
   getSelectionRange,
   measureCaretTarget,
@@ -10,22 +9,17 @@ import {
   resolveActiveCommentIndex,
   resolveCursorViewportStatus,
   resolveImageAtSelection,
+  resolveIndexedBlockContainingPath,
   type EditorLayoutState,
   type IndexedInline,
   type EditorSelectionRange,
   type EditorState,
   type CaretTarget,
-  type InlineBounds,
+  type LayoutRect,
   type NormalizedEditorSelection,
   type SelectionFormatting,
   type DocumentResources,
 } from "@/editor";
-import {
-  equalDocumentCompletions,
-  resolveDocumentCompletionContext,
-  type DocumentCompletion,
-} from "../../completions/document-completions";
-import type { CompletionSource } from "../../completions/completions";
 import { createComputedSprig, createParameterizedSprig } from "../core/computed";
 import {
   equalArraysByIdentity,
@@ -33,12 +27,9 @@ import {
   equalCommentStates,
   equalNullableBy,
   equalNormalizedSelections,
-  equalSelectionContexts,
 } from "../core/equality";
 import { renderedLayoutSprig } from "../layout/sprigs";
-import { documentIndexSprig, editorStateSprig, selectionSprig } from "./sprigs";
-
-export type { DocumentCompletion } from "../../completions/document-completions";
+import { documentIndexSprig, editorStateSprig } from "./sprigs";
 
 // Two-point bounding box for a non-collapsed selection. Sprig output is
 // nullable (collapsed selections produce no handles); consumers handle
@@ -49,7 +40,7 @@ export type SelectionHandles = {
 };
 
 export type ImageAtCursor = {
-  bounds: InlineBounds;
+  bounds: LayoutRect;
   inline: IndexedInline;
   maxWidth: number | null;
 };
@@ -93,7 +84,7 @@ export function equalSelectionFormatting(a: SelectionFormatting, b: SelectionFor
 // Depends on `documentIndexSprig` rather than `editorStateSprig` so selection-
 // only transitions don't trigger a `getCommentState` walk. Comment state is
 // purely a function of the document; the selection-side change has no effect.
-export const commentStateSprig = createComputedSprig(
+const commentStateSprig = createComputedSprig(
   [documentIndexSprig],
   (_store, documentIndex) => getCommentState(documentIndex),
   equalCommentStates,
@@ -118,28 +109,22 @@ export const commentRangesSprig = createComputedSprig(
 /* Selection */
 
 export const normalizedSelectionSprig = createComputedSprig(
-  [documentIndexSprig, selectionSprig],
-  (_store, documentIndex, selection) => normalizeSelection(documentIndex, selection),
+  [editorStateSprig],
+  (_store, state) => normalizeSelection(state),
   equalNormalizedSelections,
 );
 
-// Selection-derived sprigs track the selection + documentIndex slices
-// rather than the full editor state, so they don't recompute on effect-
-// only transitions. The query helpers take a full EditorState, so the body
-// reads state imperatively at sprig-fire time; correctness still holds
-// because the slices cover everything the queries transitively read.
-//
 // These three are exported because overlay leaf sprigs depend on them to
 // build selection-leaf / annotation-leaf view models.
 export const selectionRangeSprig = createComputedSprig(
-  [selectionSprig, documentIndexSprig],
-  (store) => getSelectionRange(store.editor.getState()),
+  [editorStateSprig],
+  (_store, state) => getSelectionRange(state),
   equalSelectionRanges,
 );
 
 export const selectionFormattingSprig = createComputedSprig(
-  [selectionSprig, documentIndexSprig],
-  (store) => getSelectionFormatting(store.editor.getState()),
+  [editorStateSprig],
+  (_store, state) => getSelectionFormatting(state),
   equalSelectionFormatting,
 );
 
@@ -182,24 +167,13 @@ export const caretTargetSprig = createComputedSprig(
   equalCaretTargets,
 );
 
-export const documentCompletionSprig = createParameterizedSprig(
-  [editorStateSprig],
-  (
-    _store,
-    [completionSources]: readonly [CompletionSource[] | undefined],
-    state,
-  ): DocumentCompletion | null => {
-    return resolveDocumentCompletionContext(state, completionSources);
-  },
-  equalDocumentCompletions,
-);
-
 /* Host */
 
-export const selectionContextSprig = createComputedSprig(
-  [selectionSprig, documentIndexSprig],
-  (store) => getSelectionContext(store.editor.getState()),
-  equalSelectionContexts,
+export const activeBlockPathSprig = createComputedSprig(
+  [editorStateSprig],
+  (_store, state) =>
+    resolveIndexedBlockContainingPath(state.documentIndex, state.selection.focus.path)?.path ??
+    null,
 );
 
 /* Images */
@@ -238,7 +212,10 @@ function resolveImageAtCursor(
     return null;
   }
 
-  const bounds = measureInlineImageBounds(state, layout, imageInline);
+  const bounds = measureInlineImageBounds(layout.layout, {
+    offset: imageInline.start,
+    path: state.selection.anchor.path,
+  });
   const maxWidth =
     imageInline.node.type === "image"
       ? (resources.images.get(imageInline.node.url)?.intrinsicWidth ?? null)
@@ -275,7 +252,7 @@ function resolveSelectionHandles(
 }
 
 export const activeCommentIndexSprig = createParameterizedSprig(
-  [editorStateSprig, commentStateSprig],
-  (_store, [readOnly]: readonly [boolean], state, commentState) =>
-    readOnly ? null : resolveActiveCommentIndex(state, commentState.ranges),
+  [editorStateSprig, commentRangesSprig],
+  (_store, [readOnly]: readonly [boolean], state, ranges) =>
+    readOnly ? null : resolveActiveCommentIndex(state, ranges),
 );

@@ -1,17 +1,11 @@
 /**
  * Owns block-level serialization for the Documint markdown dialect: the
- * dispatcher, every block-kind serializer, and the `renderDirective` envelope
- * shared with the comment appendix in `./index`.
+ * dispatcher and every block-kind serializer.
  */
 
 import { createParagraphBlock, type Block, type ListBlock, type ListItemBlock } from "@/document";
 import { shouldEscapeParagraphLineStart } from "../parser/blocks";
-import {
-  blockquoteMarker,
-  containerDirectiveClosingMarker,
-  lineFeed,
-  type MarkdownOptions,
-} from "../shared";
+import { blockquoteMarker, lineFeed, renderDirective, type MarkdownOptions } from "../shared";
 import { serializeInlines } from "./inlines";
 import { serializeTable } from "./tables";
 
@@ -107,18 +101,6 @@ function serializeCode(block: Extract<Block, { type: "code" }>, indent: number) 
   );
 
   return `${indentPrefix}${fence}${info}${lineFeed}${body}${lineFeed}${indentPrefix}${fence}`;
-}
-
-// Builds the `:::name{attrs}\nbody\n:::` envelope. Shared between user-defined
-// directive blocks and the comment-directive appendix
-// (`serializeCommentAppendix` in `./index`).
-export function renderDirective(directive: {
-  attributes: string;
-  body: string;
-  name: string;
-}): string {
-  const attributes = directive.attributes ? `{${directive.attributes}}` : "";
-  return `:::${directive.name}${attributes}${lineFeed}${directive.body}${lineFeed}${containerDirectiveClosingMarker}`;
 }
 
 function serializeHeading(block: Extract<Block, { type: "heading" }>, indent: number) {

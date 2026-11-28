@@ -6,12 +6,8 @@
 
 import { describe, expect, spyOn, test } from "bun:test";
 import type { DocumintListMarkerPaintFrame } from "@/renderer";
-import {
-  CODE_BLOCK_BACKGROUND_PADDING_Y,
-  CODE_BLOCK_CONTENT_PADDING_X,
-  type DocumentImageResource,
-  type DocumentResourceIcon,
-} from "@/editor";
+import type { DocumentImageResource, DocumentResourceIcon } from "@/editor";
+import { CODE_BLOCK_BACKGROUND_PADDING_Y, CODE_BLOCK_CONTENT_PADDING_X } from "@/editor/layout";
 import {
   deleteBackward,
   insertLineBreak,
@@ -20,7 +16,7 @@ import {
   readEditorEffects,
   setSelection,
 } from "@/editor/state";
-import { resolveEditorTheme } from "@/component/lib/themes";
+import { resolveEditorTheme } from "@/renderer";
 import type {
   ResolvedEditorTheme,
   TextDeletedEffectContext,
@@ -881,6 +877,60 @@ describe("Selections, comments, and text overlays", () => {
       ).toBe(erasesBaseGlyphs);
     },
   );
+
+  test("paints overlapping decorations with the first matching range in each run's font", () => {
+    const state = setup("**alpha** beta\n");
+    const { path } = getPathByType(state, "paragraph");
+    const textOperations = paint(
+      createTestDocumentFrame(state, {
+        textDecorations: new Map([
+          [
+            path,
+            [
+              { color: "#c026d3", endOffset: 10, path, startOffset: 3 },
+              { color: "#2563eb", endOffset: 10, path, startOffset: 0 },
+            ],
+          ],
+        ]),
+      }).frame,
+    ).operations.filter(
+      (operation): operation is Extract<RecordingOperation, { kind: "fillText" }> =>
+        operation.kind === "fillText" && operation.globalCompositeOperation === "source-over",
+    );
+    const [alphaGlyphs, ...alphaOverlays] = textOperations.filter(({ text }) => text === "alpha");
+    const [betaGlyphs, ...betaOverlays] = textOperations.filter(({ text }) => text === " beta");
+    const describeOverlay = ({ fillStyle, font }: (typeof textOperations)[number]) => ({
+      fillStyle,
+      font,
+    });
+
+    expect(alphaGlyphs!.font).not.toBe(betaGlyphs!.font);
+    expect(alphaOverlays.map(describeOverlay)).toEqual([
+      { fillStyle: "#2563eb", font: alphaGlyphs!.font },
+      { fillStyle: "#c026d3", font: alphaGlyphs!.font },
+    ]);
+    expect(betaOverlays.map(describeOverlay)).toEqual([
+      { fillStyle: "#c026d3", font: betaGlyphs!.font },
+    ]);
+  });
+
+  test("highlights only the grapheme a combining mark completes", () => {
+    let state = setup("hello e\n");
+    state = placeAt(state, getPath(state, "hello e"), "end");
+    state = insertText(state, "\u0301") ?? state;
+
+    const { frame, layout } = createTestDocumentFrame(state, { effects: readEditorEffects(state) });
+    const clipRect = spyOn(RecordingCanvasContext.prototype, "rect");
+    paint(frame);
+    const clipRects = clipRect.mock.calls.map(([x, , width]) => [x, x + width]);
+    clipRect.mockRestore();
+
+    const { boundaries, left } = layout.lines[0]!;
+    const offsetLeft = (offset: number) =>
+      left + boundaries.find((boundary) => boundary.offset === offset)!.left;
+
+    expect(clipRects).toEqual([[offsetLeft(6), offsetLeft(8)]]);
+  });
 
   test("paints selections at half strength over code surfaces", () => {
     let state = setup("alpha\n\n```ts\nconst value = 1;\n```\n");

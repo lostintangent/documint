@@ -1,26 +1,30 @@
-// Editor-inline manipulation: low-level primitives for slicing, replacing,
-// and rebuilding IndexedInline arrays. Used by text replacement and fragment
-// extraction to preserve inline semantics while editing indexed path text.
+// Editor-inline manipulation: the low-level primitives for editing and slicing
+// inline content by editor offsets.
 //
-// IndexedInline is the runtime range map: each record references the source
-// document Inline node directly (with Link wrappers flattened to an
-// orthogonal `link` field), and carries pre-computed char-offset coordinates.
-// These primitives operate on IndexedInline arrays and produce either new
-// IndexedInline arrays or document-side Inline nodes ready to slot back into a
-// Block. Inline text is derived from the node or owning editor text path; it is not
-// duplicated here. Structured inline commands use
-// commands/actions/inlines/shared.ts instead, where replacement payloads are
-// still document `Inline[]` trees.
+// `editIndexedInlines` is the typing path. It edits the flat IndexedInline
+// range map, where each record references its source document Inline node
+// directly (with Link wrappers flattened to an orthogonal `link` field), so
+// inserted text can inherit marks, link boundaries, and raw source. Inline text
+// is derived from the node; it is not duplicated here.
+//
+// `sliceInlineChildren` is the pure-slicing path. It cuts document `Inline[]`
+// trees directly, keeping marks, links, and references intact at the
+// boundaries, for block splits, fragment trims, and structured inline commands.
+//
+// An empty link such as `[](#anchor)` spans no text, so the flat projection has
+// no record of it. Edits keep it unless they delete text on both sides of it,
+// and text typed at its offset goes before it. Slices give it to the side
+// holding the text after it, so `[0, k)` and `[k, ∞)` split it out exactly once.
 
 import {
   createLink as createDocumentLinkNode,
   createRaw as createDocumentUnsupportedInlineNode,
   createText as createDocumentTextNode,
   defragmentTextInlines,
-  isReferenceInlineNode,
   type Inline,
   type Link,
 } from "@/document";
+import { inlineNodesWithEditorRanges } from "../../text/inline-offsets";
 import { indexedInlineText } from "../index/inlines";
 import type { IndexedInline } from "../index/types";
 
@@ -34,32 +38,97 @@ type EditContext = {
 /* Public entry points */
 
 export function editIndexedInlines(
+  children: readonly Inline[],
   inlines: readonly IndexedInline[],
   startOffset: number,
   endOffset: number,
   replacementText: string,
 ): Inline[] {
-  return editorInlinesToDocumentInlines(
-    replaceEditorInlines(inlines, startOffset, endOffset, replacementText),
-  );
-}
-
-export function replaceEditorInlines(
-  inlines: readonly IndexedInline[],
-  startOffset: number,
-  endOffset: number,
-  replacementText: string,
-) {
   const context: EditContext = {
     didInsert: false,
     replacementText,
   };
-  const nextInlines = editEditorInlines(inlines, startOffset, endOffset, context);
+  const edited = editorInlinesToDocumentInlines(
+    compactEditorInlines(editEditorInlines(inlines, startOffset, endOffset, context)),
+  );
 
-  return finalizeEditorInlines(compactEditorInlines(nextInlines));
+  return children.some(isEmptyLink)
+    ? restoreEmptyLinks(children, edited, startOffset, endOffset, replacementText.length)
+    : edited;
 }
 
-export function editorInlinesToDocumentInlines(inlines: readonly IndexedInline[]): Inline[] {
+export function sliceInlineChildren(
+  nodes: readonly Inline[],
+  startOffset: number,
+  endOffset = Infinity,
+) {
+  const sliced: Inline[] = [];
+
+  for (const { node, start, end } of inlineNodesWithEditorRanges(nodes)) {
+    if (start === end) {
+      if (startOffset <= start && start < endOffset) {
+        sliced.push(node);
+      }
+      continue;
+    }
+
+    if (endOffset <= start || startOffset >= end) {
+      continue;
+    }
+
+    sliced.push(
+      ...sliceInlineNode(
+        node,
+        Math.max(0, startOffset - start),
+        Math.min(end - start, endOffset - start),
+      ),
+    );
+  }
+
+  return sliced;
+}
+
+export function sliceInlineNode(node: Inline, startOffset: number, endOffset: number): Inline[] {
+  if (startOffset >= endOffset) {
+    return [];
+  }
+
+  switch (node.type) {
+    case "text": {
+      const slicedText = node.text.slice(startOffset, endOffset);
+      return slicedText.length > 0 ? [createDocumentTextNode(slicedText, node.marks)] : [];
+    }
+    case "link": {
+      const children = defragmentTextInlines(
+        sliceInlineChildren(node.children, startOffset, endOffset),
+      );
+      return children.length > 0 ? [{ ...node, children }] : [];
+    }
+    case "raw": {
+      const slicedSource = node.source.slice(startOffset, endOffset);
+      return slicedSource.length > 0
+        ? [
+            createDocumentUnsupportedInlineNode({
+              originalType: node.originalType,
+              source: slicedSource,
+            }),
+          ]
+        : [];
+    }
+  }
+
+  // References and line breaks are one-offset atoms, so any non-empty slice
+  // covers them whole.
+  return [node];
+}
+
+export function isEmptyLink(node: Inline) {
+  return node.type === "link" && node.children.length === 0;
+}
+
+/* Document conversion */
+
+function editorInlinesToDocumentInlines(inlines: readonly DraftEditorInline[]): Inline[] {
   const nodes: Inline[] = [];
 
   for (let index = 0; index < inlines.length; index += 1) {
@@ -133,7 +202,7 @@ function editEditorInlines(
     const localEnd = Math.min(inlineText.length, endOffset - inline.start);
     const replacement =
       !context.didInsert && context.replacementText.length > 0 ? context.replacementText : "";
-    const nextForInline = replaceEditorInline(inline, localStart, localEnd, replacement, context);
+    const nextForInline = replaceEditorInline(inline, localStart, localEnd, replacement);
 
     if (localStart !== localEnd || replacement.length > 0) {
       context.didInsert = true;
@@ -158,73 +227,61 @@ function replaceEditorInline(
   startOffset: number,
   endOffset: number,
   replacementText: string,
-  context: EditContext,
 ): DraftEditorInline[] {
-  if (isReferenceInlineNode(inline.node)) {
-    return replaceReferenceEditorInline(inline, startOffset, endOffset, replacementText);
-  }
+  if (inline.node.type === "text" || inline.node.type === "raw") {
+    const inlineText = indexedInlineText(inline);
+    const nextText =
+      inlineText.slice(0, startOffset) + replacementText + inlineText.slice(endOffset);
 
-  switch (inline.node.type) {
-    case "text":
-    case "raw":
-      return replaceTextLikeEditorInline(inline, startOffset, endOffset, replacementText);
-    case "lineBreak":
-      return replaceBreakEditorInline(inline, startOffset, endOffset, replacementText, context);
-  }
-}
-
-function replaceTextLikeEditorInline(
-  inline: IndexedInline,
-  startOffset: number,
-  endOffset: number,
-  replacementText: string,
-): DraftEditorInline[] {
-  const inlineText = indexedInlineText(inline);
-  const nextText = inlineText.slice(0, startOffset) + replacementText + inlineText.slice(endOffset);
-
-  return nextText.length > 0
-    ? [
-        {
-          ...createDraftEditorInline(inline),
-          node: replaceInlineNodeText(inline.node, nextText),
-        },
-      ]
-    : [];
-}
-
-function replaceBreakEditorInline(
-  inline: IndexedInline,
-  startOffset: number,
-  endOffset: number,
-  replacementText: string,
-  context: EditContext,
-): DraftEditorInline[] {
-  if (startOffset === endOffset) {
-    return [createDraftEditorInline(inline)];
-  }
-
-  const nextInlines: DraftEditorInline[] = [];
-
-  if (replacementText.length > 0) {
-    pushGeneratedTextInline(nextInlines, context, inline.link);
-  }
-
-  return nextInlines;
-}
-
-function replaceReferenceEditorInline(
-  inline: IndexedInline,
-  startOffset: number,
-  endOffset: number,
-  replacementText: string,
-): DraftEditorInline[] {
-  if (startOffset === 0 && endOffset === indexedInlineText(inline).length) {
-    return replacementText.length > 0
-      ? [createGeneratedTextInline(replacementText, inline.link)]
+    return nextText.length > 0
+      ? [{ link: inline.link, node: replaceInlineNodeText(inline.node, nextText) }]
       : [];
   }
 
-  return [createDraftEditorInline(inline)];
+  // Line breaks and references are one-offset atoms, so any overlapping edit
+  // replaces them whole.
+  return replacementText.length > 0
+    ? [createGeneratedTextInline(replacementText, inline.link)]
+    : [];
+}
+
+// Puts back the empty links that the edit kept, shifted past its replacement,
+// in one walk that only splits the nodes they land inside.
+function restoreEmptyLinks(
+  children: readonly Inline[],
+  edited: Inline[],
+  startOffset: number,
+  endOffset: number,
+  insertedLength: number,
+): Inline[] {
+  const shift = insertedLength - (endOffset - startOffset);
+  const kept: { link: Inline; offset: number }[] = [];
+
+  for (const { node, start } of inlineNodesWithEditorRanges(children)) {
+    if (isEmptyLink(node) && !(startOffset < start && start < endOffset)) {
+      kept.push({
+        link: node,
+        offset: start < startOffset ? start : Math.max(start, endOffset) + shift,
+      });
+    }
+  }
+
+  const restored: Inline[] = [];
+  let next = 0;
+
+  for (const { node, start, end } of inlineNodesWithEditorRanges(edited)) {
+    let cut = start;
+
+    for (; next < kept.length && kept[next]!.offset < end; next++) {
+      const { link, offset } = kept[next]!;
+      restored.push(...sliceInlineNode(node, cut - start, offset - start), link);
+      cut = offset;
+    }
+
+    restored.push(...(cut === start ? [node] : sliceInlineNode(node, cut - start, end - start)));
+  }
+
+  return [...restored, ...kept.slice(next).map(({ link }) => link)];
 }
 
 /* Generated inlines and boundary resolution */
@@ -259,32 +316,13 @@ function resolveBoundaryLinkForInsertion(
     : null;
 }
 
-/* Draft compaction and finalization */
+/* Draft compaction */
 
 function createDraftEditorInline(inline: IndexedInline): DraftEditorInline {
   return {
     link: inline.link,
     node: inline.node,
   };
-}
-
-function finalizeEditorInlines(inlines: DraftEditorInline[]): IndexedInline[] {
-  const finalized: IndexedInline[] = [];
-  let position = 0;
-
-  for (const inline of inlines) {
-    const start = position;
-    const end = start + indexedInlineText(inline).length;
-
-    finalized.push({
-      ...inline,
-      end,
-      start,
-    });
-    position = end;
-  }
-
-  return finalized;
 }
 
 function compactEditorInlines(inlines: DraftEditorInline[]): DraftEditorInline[] {
@@ -322,11 +360,11 @@ function canMergeEditorInlines(previous: DraftEditorInline, next: DraftEditorInl
   return a.type === "raw" && b.type === "raw" && a.originalType === b.originalType;
 }
 
-/* Document conversion */
+/* Node helpers */
 
 // Indexed and generated nodes are already canonical document nodes, so only
 // text that an edit emptied needs dropping.
-function editorInlineToDocumentInline({ node }: IndexedInline | DraftEditorInline): Inline | null {
+function editorInlineToDocumentInline({ node }: DraftEditorInline): Inline | null {
   return node.type === "text" && node.text.length === 0 ? null : node;
 }
 

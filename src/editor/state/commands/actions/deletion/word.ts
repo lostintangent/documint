@@ -1,9 +1,13 @@
 import { rootBlockPath } from "@/document";
 import { moveWordOffset, type WordMovement } from "../../../../text/words";
-import { resolveEditorTextAtPath, resolveRootBlock } from "../../../index/query";
+import {
+  isRootIndexedBlock,
+  resolveEditorTextAtPath,
+  resolveIndexedBlock,
+  resolveRootBlock,
+} from "../../../index/query";
 import { isSelectionCollapsed, type EditorSelectionPoint } from "../../../selection";
 import type { EditorState, EditorStateAction } from "../../../types";
-import { resolveRootTextBlockContextFromSelection } from "../../context";
 import { resolveSelectionTextReplacement } from "../insertion/replace";
 
 export function resolveWordDeletion(
@@ -50,13 +54,17 @@ function resolveWordDeletionTarget(
     movement === "nextWord" && focus.offset < text.length
       ? { path: focus.path, offset: text.length }
       : null;
-  const context = resolveRootTextBlockContextFromSelection(state.documentIndex, state.selection);
-  if (!context) {
+  const current = resolveIndexedBlock(state.documentIndex, focus.path);
+  if (
+    !current ||
+    !isRootIndexedBlock(current) ||
+    (current.block.type !== "paragraph" && current.block.type !== "heading")
+  ) {
     return localFallback;
   }
 
   for (
-    let rootIndex = context.rootIndex + direction;
+    let rootIndex = current.rootIndex + direction;
     rootIndex >= 0 && rootIndex < state.documentIndex.roots.length;
     rootIndex += direction
   ) {

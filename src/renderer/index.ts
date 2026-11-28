@@ -42,6 +42,7 @@ export type {
   TextDeletedEffectContext,
   TextInsertedEffectContext,
 } from "./effects";
+export { darkTheme, lightTheme, resolveEditorTheme } from "./theme";
 export type { CodeTokenKind, EditorTheme, ResolvedEditorTheme } from "./theme";
 export type { DocumentFrame, OverlayFrame };
 

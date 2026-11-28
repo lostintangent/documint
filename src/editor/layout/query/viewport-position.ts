@@ -2,9 +2,9 @@
 
 import type { EditorLayoutState } from "../state";
 
-export type ViewportPositionStatus = "above" | "below" | "visible";
+type ViewportPositionStatus = "above" | "below" | "visible";
 
-export type ScrollRevealAlignment = "auto" | "end" | "start";
+type ScrollRevealAlignment = "auto" | "end" | "start";
 
 const DEFAULT_SCROLL_REVEAL_MARGIN = 48;
 

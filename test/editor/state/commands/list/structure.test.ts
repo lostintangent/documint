@@ -10,7 +10,7 @@ import {
   resolveIndexedBlock,
   toggleTask,
 } from "@/editor/state";
-import { redoEditorState, setSelection, undoEditorState } from "@/editor/state";
+import { redo, setSelection, undo } from "@/editor/state";
 import { getPath, placeAt, selectIn, setup, toMarkdown } from "../../../helpers";
 
 describe("List structure", () => {
@@ -30,10 +30,10 @@ describe("List structure", () => {
 
     expect(toMarkdown(state)).toBe("- alpha\n- be\n- ta\n");
 
-    state = undoEditorState(state);
+    state = undo(state);
     expect(toMarkdown(state)).toBe("- alpha\n- beta\n");
 
-    state = redoEditorState(state);
+    state = redo(state);
     expect(toMarkdown(state)).toBe("- alpha\n- be\n- ta\n");
   });
 
@@ -49,7 +49,7 @@ describe("List structure", () => {
     );
     expect(state.selection.focus.path).toBe(getPath(state, "ld link").path);
     expect(state.selection.focus.offset).toBe(0);
-    expect(toMarkdown(undoEditorState(state))).toBe(source);
+    expect(toMarkdown(undo(state))).toBe(source);
   });
 
   test.each([
@@ -444,7 +444,7 @@ describe("List structure", () => {
     state = deleteBackward(state) ?? state;
 
     expect(toMarkdown(state)).toBe(expected);
-    expect(toMarkdown(undoEditorState(state))).toBe(before);
+    expect(toMarkdown(undo(state))).toBe(before);
   });
 
   test("forward delete on an emptied item keeps its later paragraph", () => {
@@ -456,7 +456,7 @@ describe("List structure", () => {
     state = deleteForward(state) ?? state;
 
     expect(toMarkdown(state)).toBe("- a\n\n  tail\n");
-    expect(toMarkdown(undoEditorState(state))).toBe(before);
+    expect(toMarkdown(undo(state))).toBe(before);
   });
 
   test("forward delete into a list keeps its first item's rest before it", () => {
@@ -467,7 +467,7 @@ describe("List structure", () => {
     state = deleteForward(state) ?? state;
 
     expect(toMarkdown(state)).toBe("pb\n\n> q\n\n1. c\n\n2. d\n");
-    expect(toMarkdown(undoEditorState(state))).toBe(before);
+    expect(toMarkdown(undo(state))).toBe(before);
   });
 
   test("preserves nested list semantics when splitting a nested task item at the end", () => {

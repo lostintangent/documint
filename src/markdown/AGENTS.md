@@ -16,7 +16,8 @@ The markdown subsystem owns the Documint dialect that lets the editor behave lik
 
 - `index.ts` owns the public boundary for document and fragment parse/serialize operations.
 - `front-matter.ts` owns the shared YAML front-matter grammar and its paired metadata parse/serialize contract.
-- `parser/` owns direct markdown-to-document parsing for blocks, inlines, link reference definitions, tables, raw syntax, trailing comment directives, and document-level orchestration around metadata.
-- `serializer/` owns canonical document-to-markdown emission for documents, fragments, blocks, inlines, tables, cached root blocks, the comment appendix, and document-level orchestration around metadata.
-- `shared.ts` owns markdown options, syntax constants, comment directive naming, and the inline mark specs and emphasis flanking rules shared by parser and serializer.
+- `comments.ts` owns the trailing `:::documint-comments` directive and its paired comment-thread parse/serialize contract.
+- `parser/` owns direct markdown-to-document parsing for blocks, inlines, link reference definitions, tables, raw syntax, and document-level orchestration around metadata and comments.
+- `serializer/` owns canonical document-to-markdown emission for documents, fragments, blocks, inlines, tables, cached root blocks, and document-level orchestration around metadata and comments.
+- `shared.ts` owns markdown options, syntax constants, the directive envelope, and the inline mark specs and emphasis flanking rules shared by parser and serializer.
 - `SUPPORT.md` owns the detailed dialect matrix, including supported semantics, canonicalization policy, gaps, and intentional non-goals.

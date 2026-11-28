@@ -1,10 +1,9 @@
 // Complete document comparison reinserts detected deletions into the current document,
 // then re-anchors every change against that complete display document.
-import { rebuildTableBlock, spliceDocument } from "../../build";
+import { rebuildBlockChildren, rebuildTableBlock, spliceDocument } from "../../build";
 import {
   childBlockPath,
   getBlockChildren,
-  rebuildBlockChildren,
   rootBlockPath,
   tableCellPath,
   tableCellPathContextFromPath,

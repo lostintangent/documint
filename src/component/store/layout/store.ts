@@ -2,7 +2,11 @@ import type { EditorLayoutState } from "@/editor";
 
 type LayoutListener = () => void;
 
-export type EditorLayoutHandle = {
+// Owns two layout slots. `latestLayout` is fresh against current inputs or
+// `null`, and serves hit tests and paint. `renderedLayout` is what the canvas
+// shows. Only `commit()` updates it, so React overlays never see pre-paint
+// geometry from a hit-test resolve.
+export type LayoutStore = {
   /**
    * Return the latest layout, resolving it if the cache is empty. For hit
    * tests and pointer paths (`usePointer`, `useInput`) that need live
@@ -17,13 +21,6 @@ export type EditorLayoutHandle = {
    * queues a full render.
    */
   peekLatest: () => EditorLayoutState | null;
-};
-
-// Owns two layout slots. `latestLayout` is fresh against current inputs or
-// `null`, and serves hit tests and paint. `renderedLayout` is what the canvas
-// shows. Only `commit()` updates it, so React overlays never see pre-paint
-// geometry from a hit-test resolve.
-export type LayoutStore = EditorLayoutHandle & {
   /**
    * Mark the latest layout stale. Every site that changes a layout input
    * (scroll, document transitions, width, theme, resources, viewport height)

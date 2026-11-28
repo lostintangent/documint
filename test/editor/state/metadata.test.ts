@@ -7,7 +7,6 @@ import {
   pasteFragment,
   readEditorEffects,
   redo,
-  replaceSelection,
   replaceTextRange,
   selectAll,
   setSelection,
@@ -114,7 +113,7 @@ describe("Metadata text editing", () => {
 
     expect(structuredMetadata(withLineBreak).get("title")).toBe("Draft\n");
     expect(toMarkdown(withLineBreak)).toContain("title: |\n  Draft");
-    expect(replaceSelection(selectedValue, "one\rtwo")).toBe(selectedValue);
+    expect(insertText(selectedValue, "one\rtwo")).toBe(selectedValue);
 
     const slugKey = requireTextMetadataEntry(initial, 1, "key");
     const selectedKey = selectMetadataText(initial, slugKey, 2);
@@ -146,7 +145,7 @@ describe("Metadata text editing", () => {
     });
 
     for (const replacement of ["title", "new\nkey", "new\rkey"]) {
-      expect(replaceSelection(selectedKey, replacement)).toBe(selectedKey);
+      expect(insertText(selectedKey, replacement)).toBe(selectedKey);
     }
   });
 
@@ -170,7 +169,7 @@ describe("Metadata booleans", () => {
     const initial = setup("---\nflag: pending\n---\nBody\n");
     const value = requireTextMetadataEntry(initial, 0, "value");
     const selected = selectMetadataText(initial, value, 0, value.content.length);
-    const edited = replaceSelection(selected, "true");
+    const edited = requireState(insertText(selected, "true"));
 
     expect(structuredMetadata(edited).get("flag")).toBe("true");
     expect(edited.selection.focus).toEqual({ path: value.path, offset: 4 });

@@ -2,14 +2,10 @@
 // semantic values: every derived field (`plainText` on blocks/cells,
 // canonical mark order, default property values) is computed here.
 
-import {
-  extractListPlainText,
-  extractPlainTextFromBlockNodes,
-  extractPlainTextFromInlineNodes,
-  extractTablePlainText,
-} from "../query/text";
+import { extractPlainTextFromBlockNodes, extractPlainTextFromInlineNodes } from "../query/text";
 import { canonicalizeMarks } from "../model/marks";
 import { normalizeResourceProtocol, resolveResourceProtocol } from "../model/resources";
+import { getBlockChildren } from "../model/types";
 import type {
   Block,
   BlockquoteBlock,
@@ -52,22 +48,14 @@ export function createHeadingBlock(options: {
   children: Inline[];
   depth: HeadingBlock["depth"];
 }): HeadingBlock {
+  const children = splitTextLineBreaks(options.children);
+
   return {
-    children: options.children,
+    children,
     depth: options.depth,
-    plainText: extractPlainTextFromInlineNodes(options.children),
+    plainText: extractPlainTextFromInlineNodes(children),
     type: "heading",
   };
-}
-
-export function createHeadingTextBlock(options: {
-  depth: HeadingBlock["depth"];
-  text: string;
-}): HeadingBlock {
-  return createHeadingBlock({
-    children: createTextChildren(options.text),
-    depth: options.depth,
-  });
 }
 
 export function createText(text: string, marks: readonly Mark[] = []): Text {
@@ -168,7 +156,7 @@ export function createListBlock(options: {
     compact: options.compact ?? true,
     items: options.items,
     ordered: options.ordered,
-    plainText: extractListPlainText(options.items),
+    plainText: options.items.map((item) => item.plainText).join("\n"),
     // Only ordered lists carry a start, and a start of 1 normalizes to `null`,
     // so typed and parsed lists compare equal.
     start: options.ordered && options.start !== 1 ? (options.start ?? null) : null,
@@ -199,9 +187,11 @@ export function createCodeBlock(options: {
 }
 
 export function createTableCell(children: Inline[]): TableCell {
+  const lineChildren = splitTextLineBreaks(children);
+
   return {
-    children,
-    plainText: extractPlainTextFromInlineNodes(children),
+    children: lineChildren,
+    plainText: extractPlainTextFromInlineNodes(lineChildren),
   };
 }
 
@@ -217,7 +207,9 @@ export function createTableBlock(options: {
 }): TableBlock {
   return {
     align: options.align ?? [],
-    plainText: extractTablePlainText(options.rows),
+    plainText: options.rows
+      .map((row) => row.cells.map((cell) => cell.plainText).join(" | "))
+      .join("\n"),
     rows: options.rows,
     type: "table",
   };
@@ -286,19 +278,38 @@ export function rebuildTableBlock(block: TableBlock, rows: TableRow[]): TableBlo
   });
 }
 
-export function rebuildCodeBlock(block: CodeBlock, source: string): CodeBlock {
-  return createCodeBlock({
-    language: block.language,
-    meta: block.meta,
-    source,
-  });
+export function rebuildSourceBlock(block: CodeBlock | RawBlock, source: string) {
+  return block.type === "code"
+    ? createCodeBlock({ language: block.language, meta: block.meta, source })
+    : createRawBlock({ originalType: block.originalType, source });
 }
 
-export function rebuildRawBlock(block: RawBlock, source: string): RawBlock {
-  return createRawBlock({
-    originalType: block.originalType,
-    source,
-  });
+// Rebuild a block container around a replacement child list with a fresh
+// canonical `plainText`. Total over blocks: non-containers return unchanged, and
+// empty child lists still rebuild (callers that want empty containers to collapse
+// use `replaceBlockChildren`).
+export function rebuildBlockChildren(block: Block, children: Block[]): Block {
+  switch (block.type) {
+    case "blockquote":
+      return createBlockquoteBlock(children);
+    case "listItem":
+      return rebuildListItemBlock(block, children);
+    case "list":
+      return rebuildListBlock(block, children as ListItemBlock[]);
+    default:
+      return block;
+  }
+}
+
+// Rebuild a block container, collapsing empty results to null: an empty
+// structural container carries no visible content and drops out of the model.
+// Returns null for non-container blocks (`getBlockChildren` is null for them).
+export function replaceBlockChildren(block: Block, children: Block[]): Block | null {
+  if (children.length === 0 || getBlockChildren(block) === null) {
+    return null;
+  }
+
+  return rebuildBlockChildren(block, children);
 }
 
 // An equal block with fresh identity for itself and every nested block, row,
@@ -324,4 +335,37 @@ export function cloneBlockTree(block: Block): Block {
 
 function createTextChildren(text: string): Text[] {
   return text.length > 0 ? [createText(text)] : [];
+}
+
+// A heading or table row is one markdown line, so a newline in its text
+// becomes a line break, as Shift+Enter makes there. Saved as text, it would
+// reload as a new block. Both are one `\n` of plain text, so offsets and
+// anchors don't move.
+function splitTextLineBreaks(nodes: Inline[]): Inline[] {
+  if (!nodes.some(hasTextNewline)) {
+    return nodes;
+  }
+
+  return nodes.flatMap((node): Inline[] => {
+    if (node.type === "link") {
+      return [{ ...node, children: splitTextLineBreaks(node.children) }];
+    }
+
+    if (node.type !== "text" || !node.text.includes("\n")) {
+      return [node];
+    }
+
+    return node.text
+      .split("\n")
+      .flatMap((line, index) => [
+        ...(index > 0 ? [createLineBreak()] : []),
+        ...(line.length > 0 ? [createText(line, node.marks)] : []),
+      ]);
+  });
+}
+
+function hasTextNewline(node: Inline): boolean {
+  return node.type === "text"
+    ? node.text.includes("\n")
+    : node.type === "link" && node.children.some(hasTextNewline);
 }

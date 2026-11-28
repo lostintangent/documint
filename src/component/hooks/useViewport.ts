@@ -15,7 +15,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { resolvePointerPointInScrollContainer } from "../lib/pointer";
 import { useDocumintStore } from "../store";
 
 type ViewportMetrics = {
@@ -246,4 +245,16 @@ function readViewportMetrics(scrollContainer: HTMLDivElement): ViewportMetrics {
 
 function resolveScrollContentHeight(layoutState: EditorLayoutState, viewportHeight: number) {
   return Math.max(viewportHeight, Math.ceil(layoutState.layout.height + 24));
+}
+
+export function resolvePointerPointInScrollContainer(
+  event: Pick<MouseEvent<HTMLElement>, "clientX" | "clientY">,
+  scrollContainer: Pick<HTMLElement, "getBoundingClientRect" | "scrollLeft" | "scrollTop">,
+): EditorPoint {
+  const bounds = scrollContainer.getBoundingClientRect();
+
+  return {
+    x: event.clientX - bounds.left + scrollContainer.scrollLeft,
+    y: event.clientY - bounds.top + scrollContainer.scrollTop,
+  };
 }

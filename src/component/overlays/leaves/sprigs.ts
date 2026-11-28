@@ -17,11 +17,11 @@ import {
   resolveIndexedBlockContainingPath,
   resolveIndexedTableCell,
   resolveTargetAtOffset,
+  type DocumentIndex,
   type EditorHoverTarget,
   type EditorLayoutState,
+  type EditorSelectionPoint,
   type EditorSelectionRange,
-  type EditorState,
-  type NormalizedEditorSelection,
   type SelectionFormatting,
 } from "@/editor";
 import { createParameterizedSprig } from "../../store/core/computed";
@@ -36,7 +36,7 @@ import {
   selectionRangeSprig,
   type SelectionHandles,
 } from "../../store/editor/computed-sprigs";
-import { editorStateSprig } from "../../store/editor/sprigs";
+import { documentIndexSprig } from "../../store/editor/sprigs";
 import { renderedLayoutSprig } from "../../store/layout/sprigs";
 import {
   areDocumentAnchorTargetsEqual,
@@ -48,7 +48,6 @@ import {
   type ThreadLeaf,
 } from "./core/shared";
 
-type CommentRanges = ReturnType<typeof commentRangesSprig.read>;
 type CommentThreads = ReturnType<typeof commentThreadsSprig.read>;
 type ContextualLeaf = LinkLeaf | ThreadLeaf;
 
@@ -64,7 +63,7 @@ export type SelectionLeaf = AnnotationLeaf | ThreadLeaf;
 export type CursorLeaf = InsertionLeaf | LinkLeaf | TableLeaf | ThreadLeaf;
 export type PointerLeaf = ContextualLeaf;
 
-export type PointerView = {
+type PointerView = {
   cursor: "pointer" | "text";
   leaf: PointerLeaf | null;
 };
@@ -139,40 +138,28 @@ function equalPointerViews(previous: PointerView, next: PointerView) {
 /* Sprigs */
 
 export const selectionLeafSprig = createParameterizedSprig(
-  [
-    editorStateSprig,
-    selectionRangeSprig,
-    selectionFormattingSprig,
-    selectionHandlesSprig,
-    commentThreadsSprig,
-  ],
+  [selectionRangeSprig, selectionFormattingSprig, selectionHandlesSprig, commentThreadsSprig],
   (
     _store,
     [promotedThread]: readonly [PromotedSelectionThread | null],
-    state,
     selectionRange,
     formatting,
     handles,
     threads,
-  ): SelectionLeaf | null => {
-    if (isMetadataPath(state.selection.anchor.path) || isMetadataPath(state.selection.focus.path)) {
-      return null;
-    }
-
-    return resolveSelectionLeaf({
+  ): SelectionLeaf | null =>
+    resolveSelectionLeaf({
       formatting,
       handles,
       promotedThread,
       selectionRange,
       threads,
-    });
-  },
+    }),
   equalSelectionLeaves,
 );
 
 export const cursorLeafSprig = createParameterizedSprig(
   [
-    editorStateSprig,
+    documentIndexSprig,
     normalizedSelectionSprig,
     renderedLayoutSprig,
     commentThreadsSprig,
@@ -181,40 +168,45 @@ export const cursorLeafSprig = createParameterizedSprig(
   (
     _store,
     [readOnly]: readonly [boolean],
-    state,
+    documentIndex,
     normalizedSelection,
     layout,
     threads,
     ranges,
   ): CursorLeaf | null => {
-    if (readOnly || !layout) {
+    if (readOnly || !layout || !normalizedSelection.collapsed) {
       return null;
     }
 
-    return resolveCursorLeaf({
-      ranges,
-      normalizedSelection,
-      state,
-      threads,
-      layout,
-    });
+    // A collapsed selection's end is its focus.
+    const focus = normalizedSelection.end;
+
+    return (
+      resolveInsertionLeaf(documentIndex, focus) ??
+      resolveContextualLeaf(
+        resolveTargetAtOffset(documentIndex, focus.path, focus.offset, ranges),
+        threads,
+        ranges,
+      ) ??
+      resolveTableLeaf(documentIndex, focus, layout)
+    );
   },
   equalCursorLeaves,
 );
 
 export const pointerViewSprig = createParameterizedSprig(
-  [editorStateSprig, commentThreadsSprig, commentRangesSprig],
+  [documentIndexSprig, commentThreadsSprig, commentRangesSprig],
   (
     _store,
     [hoverTarget]: readonly [EditorHoverTarget | null],
-    state,
+    documentIndex,
     threads,
     ranges,
   ): PointerView => {
     const target =
       hoverTarget?.kind === "link"
         ? resolveTargetAtOffset(
-            state,
+            documentIndex,
             hoverTarget.path,
             resolveLinkInteriorOffset(hoverTarget),
             ranges,
@@ -273,7 +265,7 @@ function resolveSelectionLeaf({
   selectionRange: EditorSelectionRange | null;
   threads: CommentThreads;
 }): SelectionLeaf | null {
-  if (!selectionRange || !handles) {
+  if (!selectionRange || !handles || isMetadataPath(selectionRange.path)) {
     return null;
   }
 
@@ -298,45 +290,18 @@ function resolveSelectionLeaf({
   };
 }
 
-function resolveCursorLeaf({
-  ranges,
-  normalizedSelection,
-  state,
-  threads,
-  layout,
-}: {
-  ranges: CommentRanges;
-  normalizedSelection: NormalizedEditorSelection;
-  state: EditorState;
-  threads: CommentThreads;
-  layout: EditorLayoutState;
-}): CursorLeaf | null {
-  if (!normalizedSelection.collapsed) {
-    return null;
-  }
-
-  const { focus } = state.selection;
-
-  return (
-    resolveInsertionLeaf(state) ??
-    resolveContextualLeaf(
-      resolveTargetAtOffset(state, focus.path, focus.offset, ranges),
-      threads,
-      ranges,
-    ) ??
-    resolveTableLeaf(state, layout)
-  );
-}
-
-function resolveTableLeaf(state: EditorState, layout: EditorLayoutState): TableLeaf | null {
-  const focus = state.selection.focus;
-  const tableCell = resolveIndexedTableCell(state.documentIndex, focus.path);
+function resolveTableLeaf(
+  documentIndex: DocumentIndex,
+  focus: EditorSelectionPoint,
+  layout: EditorLayoutState,
+): TableLeaf | null {
+  const tableCell = resolveIndexedTableCell(documentIndex, focus.path);
 
   if (!tableCell) {
     return null;
   }
 
-  const blockEntry = resolveIndexedBlock(state.documentIndex, tableCell.tablePath);
+  const blockEntry = resolveIndexedBlock(documentIndex, tableCell.tablePath);
 
   if (!blockEntry || blockEntry.block.type !== "table") {
     return null;
@@ -361,10 +326,12 @@ function resolveTableLeaf(state: EditorState, layout: EditorLayoutState): TableL
     : null;
 }
 
-function resolveInsertionLeaf(state: EditorState): InsertionLeaf | null {
-  const focus = state.selection.focus;
-  const text = resolveEditorTextAtPath(state.documentIndex, focus.path);
-  const blockEntry = resolveIndexedBlockContainingPath(state.documentIndex, focus.path);
+function resolveInsertionLeaf(
+  documentIndex: DocumentIndex,
+  focus: EditorSelectionPoint,
+): InsertionLeaf | null {
+  const text = resolveEditorTextAtPath(documentIndex, focus.path);
+  const blockEntry = resolveIndexedBlockContainingPath(documentIndex, focus.path);
 
   return blockEntry?.block.type === "paragraph" &&
     text === "" &&

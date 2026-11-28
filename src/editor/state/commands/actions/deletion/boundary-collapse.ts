@@ -1,10 +1,10 @@
 import {
-  blockPathWithRootIndex,
   createListBlock,
   createListItemBlock,
   defragmentTextInlines,
   getBlockChildren,
   mapBlockTree,
+  pathWithRootIndex,
   rebuildBlockChildren,
   rebuildListBlock,
   rebuildTextBlock,
@@ -49,7 +49,7 @@ import { isCompatibleListBlock } from "../shared";
 // Block-type-specific transforms whose semantics aren't expressible as
 // in-flow collapse — heading demote, blockquote unwrap, top-level list
 // demote, adjacent compatible-list join — live outside this module and
-// run as overrides before this rule is consulted (see `delete.ts`).
+// run as overrides before this rule is consulted (see `index.ts`).
 //
 // Range-selection delete is a separate path: it goes through
 // `splice-text` / `splice-fragment` and reuses fragment seam-merge
@@ -74,7 +74,7 @@ import { isCompatibleListBlock } from "../shared";
 //   - "absorber" — the path that survives. For content merges it
 //                  also receives the victim's inline children.
 
-type BoundaryPathContext = {
+export type BoundaryPathContext = {
   block: Block;
   blockPath: string;
   path: string;
@@ -84,15 +84,9 @@ type BoundaryPathContext = {
 
 export function resolveInFlowBoundaryDelete(
   documentIndex: DocumentIndex,
-  path: string,
-  empty: boolean,
+  current: BoundaryPathContext,
   direction: DeletionDirection,
 ): EditorStateAction | null {
-  const current = resolveBoundaryPathContext(documentIndex, path);
-  if (!current) {
-    return null;
-  }
-
   const inertNeighbor = resolveAdjacentInertBlock(documentIndex, current, direction);
   if (inertNeighbor) {
     return resolveInertNeighborCollapse(current, inertNeighbor, direction);
@@ -103,7 +97,7 @@ export function resolveInFlowBoundaryDelete(
     return null;
   }
 
-  if (empty) {
+  if (current.text.length === 0) {
     return resolveEmptyCollapse(documentIndex, current, neighbor, direction);
   }
 
@@ -144,7 +138,7 @@ function resolveAdjacentBoundaryPathContext(
   return adjacentPath ? resolveBoundaryPathContext(documentIndex, adjacentPath) : null;
 }
 
-function resolveBoundaryPathContext(
+export function resolveBoundaryPathContext(
   documentIndex: DocumentIndex,
   path: string,
 ): BoundaryPathContext | null {
@@ -281,7 +275,7 @@ export function shiftedBlockPathTarget(
   rootIndex: number,
   offset: number | "end" = 0,
 ): SelectionTarget {
-  const shiftedPath = blockPathWithRootIndex(blockPath, rootIndex);
+  const shiftedPath = pathWithRootIndex(blockPath, rootIndex);
 
   if (!shiftedPath) {
     throw new Error(`Invalid shifted block path: ${blockPath}`);

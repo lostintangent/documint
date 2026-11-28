@@ -43,8 +43,13 @@ const wrappedTextTableMarkdown = `| A | B |
 `;
 
 const tableRebuildCases = [
-  { label: "wrapped-text", resources: undefined, table: wrappedTextTableMarkdown },
-  { label: "tall-image", resources: tallImageResources, table: tallImageTableMarkdown },
+  { label: "wrapped-text table", resources: undefined, table: wrappedTextTableMarkdown },
+  { label: "tall-image table", resources: tallImageResources, table: tallImageTableMarkdown },
+];
+
+const rebuildCases = [
+  ...tableRebuildCases,
+  { label: "code", resources: undefined, table: "```\ncode\nmore\n```" },
 ];
 
 describe("Viewport slicing", () => {
@@ -400,39 +405,8 @@ describe("Layout cache reuse", () => {
     expect(measuredLayout.layout.height).not.toBe(initialTotalHeight);
   });
 
-  test("keeps measured code-block heights exact when an edit rebuilds the virtual layout", () => {
-    let state = setup(createCodeBlockVirtualizationFixture(130));
-    const cache = createLayoutCache();
-    const options = { height: 400, width: 420 };
-    const initialHeight = measureLayoutSlice(state.documentIndex, options).height;
-
-    // Measure every block so the height cache holds each code block.
-    for (let top = 0; top < initialHeight; top += 300) {
-      createEditorLayoutState(state, { ...options, top }, cache);
-    }
-
-    const [firstEntry] = indexedTextEntries(state);
-    const lastEntry = indexedTextEntries(state).at(-1);
-
-    if (!firstEntry || !lastEntry) {
-      throw new Error("Expected text paths");
-    }
-
-    state = insertText(setSelection(state, { offset: 0, path: firstEntry.path }), "x")!;
-
-    const fullLayout = measureLayoutSlice(state.documentIndex, options);
-    const editedViewport = createEditorLayoutState(state, { ...options, top: 0 }, cache);
-    const lastBounds = fullLayout.pathBounds.get(lastEntry.path)!;
-
-    expect(editedViewport.layout.height).toBe(fullLayout.height);
-    expect(editedViewport.estimatePathBounds(lastEntry.path)).toEqual({
-      bottom: lastBounds.bottom,
-      top: lastBounds.top,
-    });
-  });
-
   test.each(tableRebuildCases)(
-    "keeps measured $label table rows exact when typing in a mid-document cell",
+    "keeps measured $label rows exact when typing in a mid-document cell",
     ({ resources, table }) => {
       let state = setup(createTableRebuildFixture(table));
       const cache = createLayoutCache();
@@ -457,8 +431,8 @@ describe("Layout cache reuse", () => {
     },
   );
 
-  test.each(tableRebuildCases)(
-    "keeps measured heights exact below an Enter near the top of a document with $label tables",
+  test.each(rebuildCases)(
+    "keeps measured heights exact below an Enter near the top of a document with $label blocks",
     ({ resources, table }) => {
       let state = setup(createTableRebuildFixture(table));
       const cache = createLayoutCache();

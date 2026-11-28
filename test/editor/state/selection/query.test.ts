@@ -2,9 +2,9 @@ import { indexedTextEntries } from "@test/editor/helpers";
 import { describe, expect, test } from "bun:test";
 import {
   getCaretTextContext,
-  getSelectionContext,
   getSelectionRange,
   metadataValuePath,
+  resolveImageAtSelection,
   selectionIntersectsBlockPath,
   selectionIntersectsPath,
   setSelection,
@@ -12,35 +12,6 @@ import {
 import { setup } from "../../helpers";
 
 describe("Selection queries", () => {
-  test("derives the active block and span from the selection anchor", () => {
-    let state = setup("Paragraph with **strong** text and [link](https://example.com).\n");
-    const container = indexedTextEntries(state)[0];
-
-    if (!container) {
-      throw new Error("Expected container");
-    }
-
-    state = setSelection(state, {
-      path: container.path,
-      offset: container.text.indexOf("strong") + 1,
-    });
-
-    const marked = getSelectionContext(state);
-
-    expect(marked.block?.nodeType).toBe("paragraph");
-    expect(marked.span.kind).toBe("marks");
-
-    state = setSelection(state, {
-      path: container.path,
-      offset: container.text.indexOf("link") + 1,
-    });
-
-    const linked = getSelectionContext(state);
-
-    expect(linked.span.kind).toBe("link");
-    expect(linked.span.kind === "link" ? linked.span.url : null).toBe("https://example.com");
-  });
-
   test("derives a same-path selection range", () => {
     let state = setup("alpha\n\nbeta\n");
     const [first, second] = indexedTextEntries(state);
@@ -100,6 +71,25 @@ describe("Selection queries", () => {
     });
 
     expect(getCaretTextContext(state)).toBeNull();
+  });
+
+  test("resolves the image at the selection anchor", () => {
+    let state = setup("Before ![chart](chart.png) after\n");
+    const container = indexedTextEntries(state)[0];
+
+    if (!container) {
+      throw new Error("Expected container");
+    }
+
+    const imageEnd = container.text.indexOf("\uFFFC") + 1;
+
+    state = setSelection(state, { path: container.path, offset: imageEnd });
+
+    expect(resolveImageAtSelection(state)?.node).toMatchObject({ type: "image", url: "chart.png" });
+
+    state = setSelection(state, { path: container.path, offset: 2 });
+
+    expect(resolveImageAtSelection(state)).toBeNull();
   });
 
   test("does not expose metadata as completion text context", () => {

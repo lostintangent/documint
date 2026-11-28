@@ -180,11 +180,7 @@ function resolveTextBlockFont(block: Block | null, baseFontSize: number) {
   }
 }
 
-export function resolveTextBlockLineHeight(
-  block: Block | null,
-  fallback: number,
-  baseFontSize: number,
-) {
+function resolveTextBlockLineHeight(block: Block | null, fallback: number, baseFontSize: number) {
   if (block?.type === "heading") {
     return resolveHeadingTypography(block.depth, baseFontSize).lineHeight;
   }
@@ -764,10 +760,7 @@ export function resolveTextMeasurementKey(
   // allocates a fresh inlines array. The extra check is essentially free and
   // protects the memo against any future code path that decouples them.
   if (memo && memo.text === container.text) {
-    if (
-      memo.availableWidth !== availableWidth ||
-      !isSameBlockTypography(memo.typography, typography)
-    ) {
+    if (memo.availableWidth !== availableWidth || memo.typography !== typography) {
       memo.availableWidth = availableWidth;
       memo.typography = typography;
       memo.key = createTextMeasurementKey(memo.identity, availableWidth, typography);
@@ -824,15 +817,6 @@ function createTextMeasurementKey(
   typography: BlockTypography,
 ) {
   return `${identity}:${availableWidth}:${typography.lineHeight}:${typography.baseFontSize}:${typography.font}`;
-}
-
-function isSameBlockTypography(left: BlockTypography, right: BlockTypography) {
-  return (
-    left === right ||
-    (left.lineHeight === right.lineHeight &&
-      left.baseFontSize === right.baseFontSize &&
-      left.font === right.font)
-  );
 }
 
 function resolveContainerMeasurementSignature(

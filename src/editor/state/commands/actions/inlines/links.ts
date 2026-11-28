@@ -1,25 +1,35 @@
 // Link mutations within an InlineContainer: wrap, update URL, remove.
 import {
   createLink as createDocumentLinkNode,
+  defragmentTextInlines,
   isReferenceInlineNode,
   type Inline,
   type Link,
 } from "@/document";
 import { inlineNodesWithEditorRanges } from "@/editor/text/inline-offsets";
+import { isEmptyLink, sliceInlineChildren } from "../../../reducer/inlines";
 import {
-  sliceInlineChildren,
+  createInlineContainerReplacement,
   spliceInlineContainer,
   type InlineContainer,
   type InlineContainerReplacement,
 } from "./shared";
 
+// Markdown links can't nest, so the new link replaces any link in the range
+// and takes its text. Empty links have no text to give, so they stay just
+// before it.
 export function wrapInlineLink(
   inlineContainer: InlineContainer,
   startOffset: number,
   endOffset: number,
   url: string,
 ): InlineContainerReplacement | null {
-  const linkChildren = sliceInlineChildren(inlineContainer.children, startOffset, endOffset);
+  const { children } = inlineContainer;
+  const covered = sliceInlineChildren(children, startOffset, endOffset);
+  const emptyLinks = covered.filter(isEmptyLink);
+  const linkChildren = defragmentTextInlines(
+    covered.flatMap((node) => (node.type === "link" ? node.children : [node])),
+  );
 
   // Link text can't carry images, mentions, or resources in our markdown
   // dialect, so a range containing one isn't linkable.
@@ -27,13 +37,19 @@ export function wrapInlineLink(
     return null;
   }
 
-  return spliceInlineContainer(inlineContainer, startOffset, endOffset, [
-    createDocumentLinkNode({
-      children: linkChildren,
-      title: null,
-      url,
-    }),
-  ]);
+  const link = createDocumentLinkNode({ children: linkChildren, title: null, url });
+
+  return createInlineContainerReplacement(
+    inlineContainer,
+    [
+      ...sliceInlineChildren(children, 0, startOffset),
+      ...emptyLinks,
+      link,
+      ...sliceInlineChildren(children, endOffset),
+    ],
+    endOffset,
+    endOffset,
+  );
 }
 
 export function updateInlineLinkUrl(

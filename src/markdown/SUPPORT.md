@@ -132,8 +132,8 @@ The current support claims are backed by these files:
 - [parser/inlines.ts](./parser/inlines.ts): inline markdown parsing into semantic inline nodes
 - [parser/references.ts](./parser/references.ts): link reference definitions and label lookup
 - [parser/tables.ts](./parser/tables.ts): canonical table recognition helpers
-- [parser/comments.ts](./parser/comments.ts): trailing comment-directive extraction
-- [serializer/index.ts](./serializer/index.ts): document-level serialization orchestration and comment-directive emission
+- [comments.ts](./comments.ts): trailing comment-directive parsing and emission
+- [serializer/index.ts](./serializer/index.ts): document-level serialization orchestration
 - [serializer/blocks.ts](./serializer/blocks.ts): block-level markdown emission from `Document`
 - [serializer/inlines.ts](./serializer/inlines.ts): inline markdown emission
 - [serializer/tables.ts](./serializer/tables.ts): canonical pipe-table emission

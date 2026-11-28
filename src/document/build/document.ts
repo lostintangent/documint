@@ -5,7 +5,7 @@
 // document-altering edit the editor, markdown layer, and host can express.
 
 import type { CommentThread } from "../comments";
-import { createCommentThreadId } from "../comments/threads";
+import { sealCommentThreadIds } from "../comments/threads";
 import type { Block, Document, DocumentMetadata } from "../model/types";
 
 export function createDocument(
@@ -58,52 +58,4 @@ export function spliceCommentThreads(
     comments: sealCommentThreadIds(comments),
     metadata: document.metadata,
   };
-}
-
-// Comment threads arriving without an `id` (the markdown layer parsed them, or
-// a host constructed one ad-hoc) get sealed with the same comment-owned recipe
-// `createCommentThread` uses for in-process construction. If persisted content
-// contains identical ID-less threads, there is no durable identity signal left;
-// duplicates are made unique deterministically by list order within the snapshot.
-function sealCommentThreadIds(threads: CommentThread[]): CommentThread[] {
-  const seenIds = new Set<string>();
-  const collisionCounts = new Map<string, number>();
-
-  return threads.map((thread) => {
-    const firstComment = thread.comments[0];
-    const baseId =
-      thread.id ||
-      createCommentThreadId(
-        thread.anchor,
-        thread.quote,
-        firstComment?.body ?? "",
-        firstComment?.updatedAt ?? "",
-      );
-    const id = nextUniqueCommentThreadId(baseId, seenIds, collisionCounts);
-
-    return id === thread.id ? thread : { ...thread, id };
-  });
-}
-
-function nextUniqueCommentThreadId(
-  baseId: string,
-  seenIds: Set<string>,
-  collisionCounts: Map<string, number>,
-) {
-  if (!seenIds.has(baseId)) {
-    seenIds.add(baseId);
-    return baseId;
-  }
-
-  let collisionCount = collisionCounts.get(baseId) ?? 1;
-  let id = `${baseId}.${collisionCount}`;
-
-  while (seenIds.has(id)) {
-    collisionCount += 1;
-    id = `${baseId}.${collisionCount}`;
-  }
-
-  collisionCounts.set(baseId, collisionCount + 1);
-  seenIds.add(id);
-  return id;
 }

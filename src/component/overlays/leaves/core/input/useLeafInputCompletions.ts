@@ -23,7 +23,7 @@ import {
 import { resolveTextareaAnchor } from "./textarea-anchor";
 import type { DocumentAnchorResolution } from "../shared";
 
-export type LeafInputCompletionsController = {
+type LeafInputCompletionsController = {
   anchor: DocumentAnchorResolution | null;
   leafProps: CompletionLeafProps | null;
   handleBlur: () => void;

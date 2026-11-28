@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   createImage,
-  createHeadingTextBlock,
+  createHeadingBlock,
   createLink,
   createMention,
   createParagraphBlock,
@@ -194,7 +194,7 @@ describe("resolveBlockDecorationRanges", () => {
   );
 
   test("includes headings and table cells", () => {
-    const heading = createHeadingTextBlock({ depth: 2, text: "Heading target" });
+    const heading = createHeadingBlock({ children: [createText("Heading target")], depth: 2 });
     const table = createTableBlock({
       align: [null],
       rows: [createTableRow([createTableCell([createText("Cell target")])])],

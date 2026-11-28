@@ -1,9 +1,10 @@
 import {
   documentNodeAnchorKey,
   documentNodeAnchorLocationKey,
+  resolveDocumentNodeAnchors,
   type DocumentChange,
+  type DocumentNodeAnchorResolution,
 } from "@/document";
-import { resolveNodeAnchors, type EditorNodeAnchor } from "@/editor/anchors";
 import {
   selectionIntersectsBlockPath,
   selectionIntersectsPath,
@@ -29,60 +30,30 @@ export function acknowledgeUnacknowledgedDocumentChanges(
     return current;
   }
 
-  const changes = Array.from<UnacknowledgedDocumentChange | null>({
-    length: current.length,
-  }).fill(null);
-  let didChange = false;
-  const shouldRetargetMissingTargets = options.retarget ?? false;
-  const changesToRetarget: {
-    active: UnacknowledgedDocumentChange;
-    anchorMatch: EditorNodeAnchor;
-    index: number;
-  }[] = [];
   const anchorMatches = resolveChangeAnchorMatches(state, current);
+  const changes: UnacknowledgedDocumentChange[] = [];
+  let didChange = false;
 
   for (const [index, change] of current.entries()) {
-    const anchorMatch = anchorMatches[index] ?? { status: "unmatched" };
-    const currentChange = resolveDocumentChange(change, anchorMatch, false);
-    const retained =
-      currentChange && !isSelectionOnDocumentChange(state, currentChange) ? change : null;
+    const visible = resolveVisibleDocumentChange(
+      change,
+      state,
+      anchorMatches[index] ?? { status: "absent" },
+      { changeKey: change.changeKey, retarget: options.retarget ?? false },
+    );
 
-    if (retained) {
-      changes[index] = retained;
-      continue;
-    }
-
-    if (shouldRetargetMissingTargets && !currentChange) {
-      changesToRetarget.push({
-        active: change,
-        anchorMatch,
-        index,
-      });
+    // An unmoved change keeps its identity so an unchanged list keeps its own.
+    if (visible?.anchor.path === change.anchor.path) {
+      changes.push(change);
     } else {
       didChange = true;
-    }
-  }
-
-  if (changesToRetarget.length > 0) {
-    for (const candidate of changesToRetarget) {
-      const retargetedChange = resolveVisibleDocumentChange(
-        candidate.active,
-        state,
-        candidate.anchorMatch,
-        {
-          changeKey: candidate.active.changeKey,
-          retarget: true,
-        },
-      );
-      if (retargetedChange) {
-        changes[candidate.index] = retargetedChange;
+      if (visible) {
+        changes.push(visible);
       }
     }
-
-    didChange = true;
   }
 
-  return didChange ? changes.filter((change) => change !== null) : current;
+  return didChange ? changes : current;
 }
 
 export function mergeUnacknowledgedDocumentChanges(
@@ -141,7 +112,7 @@ function resolveVisibleDocumentChanges(
   const anchorMatches = resolveChangeAnchorMatches(state, changes);
 
   return changes.map((change, index) =>
-    resolveVisibleDocumentChange(change, state, anchorMatches[index] ?? { status: "unmatched" }, {
+    resolveVisibleDocumentChange(change, state, anchorMatches[index] ?? { status: "absent" }, {
       changeKey: options.changeKeys?.[index] ?? documentNodeAnchorKey(change.anchor),
       retarget: options.retarget,
     }),
@@ -151,7 +122,7 @@ function resolveVisibleDocumentChanges(
 function resolveVisibleDocumentChange(
   change: DocumentChange,
   state: EditorState,
-  anchorMatch: EditorNodeAnchor,
+  anchorMatch: DocumentNodeAnchorResolution,
   options: {
     readonly changeKey: string;
     readonly retarget: boolean;
@@ -228,23 +199,20 @@ function refreshExistingDocumentChange(
 function resolveChangeAnchorMatches(
   state: EditorState,
   changes: readonly DocumentChange[],
-): readonly EditorNodeAnchor[] {
-  const matches = resolveNodeAnchors(
-    state.documentIndex,
+): readonly DocumentNodeAnchorResolution[] {
+  const matches = resolveDocumentNodeAnchors(
+    state.documentIndex.document,
     changes.map((change) => change.anchor),
   );
 
   return changes.map(
-    (change) =>
-      matches.get(documentNodeAnchorKey(change.anchor)) ?? {
-        status: "unmatched",
-      },
+    (change) => matches.get(documentNodeAnchorKey(change.anchor)) ?? { status: "absent" },
   );
 }
 
 function resolveDocumentChange(
   change: DocumentChange,
-  anchorMatch: EditorNodeAnchor,
+  anchorMatch: DocumentNodeAnchorResolution,
   retarget: boolean,
 ): DocumentChange | null {
   if (

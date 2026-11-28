@@ -12,12 +12,12 @@
  */
 
 import { captureTextAnchor, createCommentThread, type AnchorMatch } from "@/document";
-import { compareEditorPositions, type DocumentIndex, type EditorSelectionRange } from "../../state";
-import {
-  findLineEntryForPathOffset,
-  someVisibleDocumentLayoutLine,
-  type EditorLayoutState,
-} from "../../layout";
+import { compareEditorPositions } from "../../state/index/query";
+import type { DocumentIndex } from "../../state/index/types";
+import type { EditorSelectionRange } from "../../state/selection";
+import { findDocumentLayoutLineEntryForPathOffset as findLineEntryForPathOffset } from "../../layout/query/line-lookup";
+import { someVisibleDocumentLayoutLine } from "../../layout/query/viewport-ranges";
+import type { EditorLayoutState } from "../../layout/state";
 import type { EditorState } from "../../state/types";
 import { resolveDocumentRangeForPath } from "../text";
 import type { EditorPresence } from "../presence";
@@ -27,7 +27,6 @@ import type { EditorCommentRange } from "./carry";
 export {
   carryComments,
   getCommentState,
-  type CommentChange,
   type EditorCommentRange,
   type EditorCommentState,
 } from "./carry";

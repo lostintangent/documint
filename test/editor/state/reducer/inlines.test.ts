@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Link } from "@/document";
 import type { IndexedInline } from "@/editor/state";
-import {
-  editorInlinesToDocumentInlines,
-  replaceEditorInlines,
-} from "@/editor/state/reducer/inlines";
+import { editIndexedInlines } from "@/editor/state/reducer/inlines";
 
 describe("Inline replacement", () => {
   test("inserting at the start of a link run stays outside the link", () => {
@@ -14,13 +11,13 @@ describe("Inline replacement", () => {
       type: "link",
       url: "https://example.com",
     };
-    const nextInlines = replaceEditorInlines(
+    const nodes = editIndexedInlines(
+      [],
       createInlines([{ kind: "text", link, text: "link" }]),
       0,
       0,
       "X",
     );
-    const nodes = editorInlinesToDocumentInlines(nextInlines);
 
     expect(nodes[0]).toMatchObject({
       text: "X",
@@ -40,7 +37,8 @@ describe("Inline replacement", () => {
       type: "link",
       url: "https://example.com",
     };
-    const nextInlines = replaceEditorInlines(
+    const nodes = editIndexedInlines(
+      [],
       createInlines([
         { kind: "text", link, text: "li" },
         { kind: "text", link, text: "nk" },
@@ -49,7 +47,6 @@ describe("Inline replacement", () => {
       2,
       "X",
     );
-    const nodes = editorInlinesToDocumentInlines(nextInlines);
 
     expect(nodes).toHaveLength(1);
     expect(nodes[0]).toMatchObject({
@@ -60,13 +57,13 @@ describe("Inline replacement", () => {
   });
 
   test("editing unsupported runs preserves the original unsupported type", () => {
-    const nextInlines = replaceEditorInlines(
+    const nodes = editIndexedInlines(
+      [],
       createInlines([{ kind: "raw", originalType: "directive", text: "{{name}}" }]),
       2,
       6,
       "value",
     );
-    const nodes = editorInlinesToDocumentInlines(nextInlines);
 
     expect(nodes[0]).toMatchObject({
       originalType: "directive",

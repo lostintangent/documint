@@ -28,6 +28,17 @@ export const lineFeed = "\n";
 export const blockquoteMarker = ">";
 export const containerDirectiveClosingMarker = ":::";
 
+// Builds the `:::name{attrs}\nbody\n:::` envelope shared by directive blocks
+// and the comment appendix.
+export function renderDirective(directive: {
+  attributes: string;
+  body: string;
+  name: string;
+}): string {
+  const attributes = directive.attributes ? `{${directive.attributes}}` : "";
+  return `:::${directive.name}${attributes}${lineFeed}${directive.body}${lineFeed}${containerDirectiveClosingMarker}`;
+}
+
 // --- Inline mark spec ---
 //
 // Single source of truth for Documint markdown's mark syntax. One row per
@@ -104,25 +115,3 @@ export function codePointAt(value: string, index: number) {
   const codePoint = value.codePointAt(index);
   return codePoint === undefined ? "" : String.fromCodePoint(codePoint);
 }
-
-/**
- * Name of the trailing container directive that carries persisted comment
- * threads. The wire format is:
- *
- * ```
- * :::documint-comments
- * [
- *   { "anchor": {...}, "comments": [...], "quote": "...", "resolvedAt": "..." }
- * ]
- * :::
- * ```
- *
- * The body is a JSON array of `CommentThread`-shaped objects (see
- * `src/document/comments`). Runtime-only fields (`id`) are stripped on emit
- * and re-derived on parse from the thread's anchor + first-comment timestamp,
- * so persisted markdown stays stable across sessions. An anchor whose quote
- * and context appear more than once saves an `occurrence` (1-based) naming
- * which copy it sits on, and the parser drops one that isn't a positive
- * integer.
- */
-export const commentDirectiveName = "documint-comments";

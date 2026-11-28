@@ -1,7 +1,7 @@
 // Mention event payload helper. Maps an accepted mention replacement to the
 // canonical markdown line the host reports to the embedder.
 import { serializeDocument } from "@/markdown";
-import type { EditorStateTransition } from "@/component/store/editor/transitions";
+import type { EditorStateTransition } from "../store";
 
 // The mention is the transition's only edit, so the first line that differs
 // between the two saved documents is the mention's line.

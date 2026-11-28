@@ -13,7 +13,7 @@ The completions subsystem powers Documint's `@` mention and `:` emoji autocomple
 ## Subsystem Map
 
 - `completions.ts` owns the shared completion types, trigger detection, filtering, insertion text, and match-list equality.
-- `document-completions.ts` owns the adapter from editor caret context to document completion applications.
+- `document-completions.ts` owns `documentCompletionSprig` and the adapter from editor caret context to document completion applications.
 - `useCompletions.ts` owns shared keyboard, dismissal, acceptance, and `beforeinput` behavior for active completion lists.
 - `useDocumentCompletions.ts` owns the React adapter from document completions to editor commands, accepted-mention reports, and overlay leaf targets.
 - `sources/` owns built-in emoji data and host-user mention source construction.

@@ -4,31 +4,24 @@
 
 import type { Block } from "@/document";
 import type { EditorLayoutState, LayoutRect } from "@/editor/layout";
-import type { BlockFlashFrame } from "../../effects";
-import type { ResolvedEditorTheme } from "../../theme";
+import type { ResolvedEditorTheme } from "../theme";
 import {
   resolveDocumentChangeBackgroundColor,
-  resolveDocumentChangeOpacity,
   type DocumentChangeFrameEntry,
-} from "../document-changes";
+} from "./document-changes";
 
 const activeLineVerticalBleed = 2;
 
-export type ActiveBlockBackgroundFrame = {
-  activeFlash: BlockFlashFrame | null;
+// A solid rect, with fade opacity while a live document change is introduced.
+export type BlockBackgroundFrame = {
   color: string;
-  rect: LayoutRect;
-};
-
-export type DocumentChangeBackgroundFrame = {
-  color: string;
-  opacity: ReturnType<typeof resolveDocumentChangeOpacity>;
+  opacity?: number;
   rect: LayoutRect;
 };
 
 export type BlockTintFrames = {
-  activeBlockBackground: ActiveBlockBackgroundFrame | null;
-  documentChangeBackground: DocumentChangeBackgroundFrame | null;
+  activeBlockBackground: BlockBackgroundFrame | null;
+  documentChangeBackground: BlockBackgroundFrame | null;
 };
 
 export const noBlockTints: BlockTintFrames = {
@@ -43,18 +36,14 @@ export function hasLineBlockTints(block: Block | null) {
 
 export function resolveDocumentFrameLineBackgrounds({
   activeBlockPath,
-  blockFlashes,
   documentChange,
   line,
-  runtimeBlockPath,
   theme,
   width,
 }: {
   activeBlockPath: string | null;
-  blockFlashes: ReadonlyMap<string, BlockFlashFrame>;
   documentChange: DocumentChangeFrameEntry | null;
   line: EditorLayoutState["layout"]["lines"][number];
-  runtimeBlockPath: string | null;
   theme: ResolvedEditorTheme;
   width: number;
 }): BlockTintFrames {
@@ -65,7 +54,6 @@ export function resolveDocumentFrameLineBackgrounds({
   }
 
   return resolveBlockTints({
-    activeFlash: isActiveBlock ? resolveActiveFlash(blockFlashes, runtimeBlockPath) : null,
     documentChange,
     isActiveBlock,
     rect: { height: line.height, left: 0, top: line.top - activeLineVerticalBleed, width },
@@ -74,35 +62,24 @@ export function resolveDocumentFrameLineBackgrounds({
 }
 
 export function resolveBlockTints({
-  activeFlash,
   documentChange,
   isActiveBlock,
   rect,
   theme,
 }: {
-  activeFlash: BlockFlashFrame | null;
   documentChange: DocumentChangeFrameEntry | null;
   isActiveBlock: boolean;
   rect: LayoutRect;
   theme: ResolvedEditorTheme;
 }): BlockTintFrames {
   return {
-    activeBlockBackground: isActiveBlock
-      ? { activeFlash, color: theme.activeBlockBackground, rect }
-      : null,
+    activeBlockBackground: isActiveBlock ? { color: theme.activeBlockBackground, rect } : null,
     documentChangeBackground: documentChange
       ? {
           color: resolveDocumentChangeBackgroundColor(documentChange, theme),
-          opacity: resolveDocumentChangeOpacity(documentChange),
+          opacity: documentChange.fade?.progress,
           rect,
         }
       : null,
   };
-}
-
-export function resolveActiveFlash(
-  blockFlashes: ReadonlyMap<string, BlockFlashFrame>,
-  runtimeBlockPath: string | null,
-) {
-  return runtimeBlockPath ? (blockFlashes.get(runtimeBlockPath) ?? null) : null;
 }

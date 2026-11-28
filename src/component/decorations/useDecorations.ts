@@ -65,7 +65,10 @@ export function useDecorations({ decorations, grammars, store, theme }: UseDecor
       }
 
       setTextDecorations((current) => {
-        return reconcileDecorationRootResults(store.editor.getState(), current, results) ?? current;
+        return (
+          reconcileDecorationRootResults(store.editor.getState().documentIndex, current, results) ??
+          current
+        );
       });
     },
   );

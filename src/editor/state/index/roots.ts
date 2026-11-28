@@ -6,7 +6,6 @@ import {
   blockContentKind,
   childBlockPath,
   getBlockChildren,
-  getTableCellRows,
   rootBlockPath,
   tableCellPath,
   tableRowPath,
@@ -16,6 +15,7 @@ import {
   type Inline,
   type ParagraphBlock,
   type RawBlock,
+  type TableBlock,
 } from "@/document";
 import { flattenInlineNodes, indexedInlineText } from "./inlines";
 import type {
@@ -111,8 +111,8 @@ export function createIndexedRoot(rootBlock: Block, rootIndex: number): IndexedR
         break;
       case "cells":
         {
-          const tableCellRows = (getTableCellRows(block) ?? []).map((row, rowIndex) =>
-            row.map((cell, cellIndex) => {
+          const tableCellRows = (block as TableBlock).rows.map((row, rowIndex) =>
+            row.cells.map((cell, cellIndex) => {
               const rowPath = tableRowPath(path, rowIndex);
               const cellPath = tableCellPath(rowPath, cellIndex);
               const { inlines, text } = recordInlineProjection(cell.children);

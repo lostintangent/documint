@@ -1,19 +1,19 @@
 // Owns inline image sizing policy for document layout. Text measurement asks
 // this module for image dimensions instead of embedding resource rules inline.
+import type { Image } from "@/document";
 import type { DocumentResources } from "@/editor/resources";
-import type { IndexedInline } from "../../state";
 
 const IMAGE_FALLBACK_WIDTH = 240;
 const IMAGE_FALLBACK_ASPECT_RATIO = 9 / 16;
 const IMAGE_FALLBACK_MIN_HEIGHT = 120;
 
-export type InlineImageDimensions = {
+type InlineImageDimensions = {
   height: number;
   width: number;
 };
 
 export function resolveInlineImageDimensions(
-  inline: IndexedInline,
+  image: Image,
   resources: DocumentResources,
   {
     availableWidth,
@@ -25,9 +25,8 @@ export function resolveInlineImageDimensions(
     standalone: boolean;
   },
 ): InlineImageDimensions {
-  const image = inline.node.type === "image" ? inline.node : null;
-  const resource = image ? (resources.images.get(image.url) ?? null) : null;
-  const authoredWidth = image?.width ?? null;
+  const resource = resources.images.get(image.url);
+  const authoredWidth = image.width ?? null;
 
   // Until its size is known, an image alone in its container reserves a
   // figure frame. One that flows with text or other images, like a row of
@@ -56,12 +55,7 @@ export function resolveInlineImageDimensions(
   };
 }
 
-export function resolveInlineImageSignature(inline: IndexedInline, resources: DocumentResources) {
-  if (inline.node.type !== "image") {
-    return `${inline.node.type}:missing-image`;
-  }
-
-  const image = inline.node;
+export function resolveInlineImageSignature(image: Image, resources: DocumentResources) {
   const resource = resources.images.get(image.url);
 
   return `image:${image.url}:${image.width ?? 0}:${resource?.status ?? "loading"}:${resource?.intrinsicWidth ?? 0}:${resource?.intrinsicHeight ?? 0}`;

@@ -25,13 +25,7 @@ import {
 } from "react";
 import type { FocusInput } from "./useInput";
 import type { DocumentStorage } from "../lib/storage";
-import {
-  commentRangesSprig,
-  editorStateSprig,
-  useDocumintStore,
-  useEditorCommand,
-  useSprig,
-} from "../store";
+import { commentRangesSprig, useDocumintStore, useEditorCommand, useSprig } from "../store";
 import { equalShallowObject } from "../store/core/equality";
 import { pointerViewSprig, type PointerLeaf } from "../overlays/leaves/sprigs";
 
@@ -175,8 +169,6 @@ export function usePointer({
   /* Store state and editor commands */
 
   const store = useDocumintStore();
-  const editorState = useSprig(editorStateSprig);
-  const commentRanges = useSprig(commentRangesSprig);
   const setEditorSelection = useEditorCommand(setSelection);
   const setEditorSelectionAtPoint = useEditorCommand(setSelectionAtPoint);
   const extendEditorSelectionToPoint = useEditorCommand(extendSelectionToPoint);
@@ -255,7 +247,12 @@ export function usePointer({
   /* Hit testing */
 
   const resolveHoverTargetAtPoint = useEffectEvent((point: CanvasPoint) =>
-    resolveEditorHoverTarget(editorState, store.layout.get(), point, commentRanges),
+    resolveEditorHoverTarget(
+      store.editor.getState(),
+      store.layout.get(),
+      point,
+      commentRangesSprig.read(store),
+    ),
   );
 
   /* Gesture helpers */

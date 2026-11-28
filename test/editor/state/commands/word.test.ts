@@ -3,7 +3,7 @@ import {
   captureTextAnchor,
   createCommentThread,
   createDocument,
-  createHeadingTextBlock,
+  createHeadingBlock,
   createParagraphTextBlock,
   listAnchorContainers,
 } from "@/document";
@@ -118,7 +118,7 @@ describe("Word deletion", () => {
       createDocument([
         createParagraphTextBlock("alpha"),
         createParagraphTextBlock(""),
-        createHeadingTextBlock({ depth: 2, text: "" }),
+        createHeadingBlock({ children: [], depth: 2 }),
         createParagraphTextBlock("omega"),
       ]),
     );

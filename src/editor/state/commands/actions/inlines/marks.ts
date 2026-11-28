@@ -110,9 +110,7 @@ function toggleInlineNodesMark(
         toggleInlineNodesMark(node.children, localStart, localEnd, mark, shouldRemove),
       );
 
-      if (children.length > 0) {
-        nextNodes.push({ ...node, children });
-      }
+      nextNodes.push({ ...node, children });
       continue;
     }
 

@@ -7,7 +7,7 @@ import {
   type MentionTarget,
   type Text,
 } from "@/document";
-import { parseFragment, serializeBlocks, serializeFragment } from "@/markdown";
+import { parseFragment, serializeFragment } from "@/markdown";
 import { createElement, type ReactNode } from "react";
 
 type LeafMarkdownProps = {
@@ -64,7 +64,9 @@ function renderBlock(block: Block): ReactNode {
       return renderList(block);
     default:
       // Blocks without a native rendering show their saved markdown, so no content is hidden.
-      return renderPreformatted(serializeBlocks([block], { padTableColumns: true }));
+      return renderPreformatted(
+        serializeFragment({ blocks: [block], kind: "blocks" }, { padTableColumns: true }),
+      );
   }
 }
 

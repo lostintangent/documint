@@ -50,21 +50,21 @@ export function blockPathFromCoordinates(rootIndex: number, childIndices: readon
   return childIndices.reduce(childBlockPath, rootBlockPath(rootIndex));
 }
 
-export function blockPathWithRootIndex(path: string, rootIndex: number) {
+// The same position under another root, for block and table cell paths.
+export function pathWithRootIndex(path: string, rootIndex: number): string | null {
   const blockPath = blockPathCoordinates(path);
 
-  return blockPath ? blockPathFromCoordinates(rootIndex, blockPath.childIndices) : null;
-}
+  if (blockPath) {
+    return blockPathFromCoordinates(rootIndex, blockPath.childIndices);
+  }
 
-// The same position under another root, for block and table cell paths.
-export function pathWithRootIndex(path: string, rootIndex: number) {
   const cell = tableCellPathContextFromPath(path);
 
   if (!cell) {
-    return blockPathWithRootIndex(path, rootIndex);
+    return null;
   }
 
-  const tablePath = blockPathWithRootIndex(cell.tablePath, rootIndex);
+  const tablePath = pathWithRootIndex(cell.tablePath, rootIndex);
 
   return tablePath && tableCellPath(tableRowPath(tablePath, cell.rowIndex), cell.cellIndex);
 }

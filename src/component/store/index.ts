@@ -17,18 +17,15 @@ export function createStore(initialDocument: Document): DocumintStore {
 
 export { DocumintStoreProvider, useDocumintStore, useEditorCommand, useSprig } from "./react";
 export {
+  activeBlockPathSprig,
   activeCommentIndexSprig,
   caretInViewportSprig,
   caretTargetSprig,
   commentRangesSprig,
-  commentStateSprig,
-  documentCompletionSprig,
   imageAtCursorSprig,
   normalizedSelectionSprig,
-  selectionContextSprig,
   selectionHandlesSprig,
   selectionRangeSprig,
-  type DocumentCompletion,
   type ImageAtCursor,
 } from "./editor/computed-sprigs";
 export { renderedLayoutSprig, renderedViewportSizeSprig } from "./layout/sprigs";

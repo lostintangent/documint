@@ -40,7 +40,7 @@ const textInsertedDurationMs = 1000;
 const listItemInsertedDurationMs = 500;
 const punctuationInsertedDurationMs = 140;
 
-export const effectKinds: {
+const effectKinds: {
   [TKind in RendererEffect["kind"]]: EffectKindDescriptor<TKind>;
 } = {
   "active-block-changed": {

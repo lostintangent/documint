@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   caretTargetSprig,
   createStore,
+  imageAtCursorSprig,
   renderedViewportSizeSprig,
   selectionHandlesSprig,
 } from "@/component/store";
@@ -12,7 +13,7 @@ import {
   measureVisualCaret,
 } from "@/editor";
 import { setSelection } from "@/editor/state";
-import { getPath, setup } from "@test/editor/helpers";
+import { createResources, getPath, setup } from "@test/editor/helpers";
 
 test("rendered viewport size keeps its reference across scroll-only layout commits", () => {
   const store = createStore(setup("alpha\n").documentIndex.document);
@@ -59,4 +60,28 @@ test("selection handles sit on visual carets while the caret target stays unshif
     start: { left: start.caret.left, top: start.caret.top },
   });
   expect(caretTargetSprig.read(store)).toEqual(measureCaretTarget(layout, { path, offset: 5 }));
+});
+
+test("image at cursor spans the selected image from its visual caret", () => {
+  const resources = createResources({ images: { "a.png": { height: 80, width: 120 } } });
+  const store = createStore(setup("- item ![a](a.png)\n").documentIndex.document);
+  const { path } = getPath(store.editor.getState(), "item \uFFFC");
+
+  store.layout.setLayoutResolver(() =>
+    createEditorLayoutState(
+      store.editor.getState(),
+      { height: 240, top: 0, width: 420 },
+      createLayoutCache(),
+      resources,
+    ),
+  );
+  store.editor.command(setSelection, { path, offset: 6 });
+  store.layout.commit();
+
+  const start = measureVisualCaret(store.layout.get().layout, { path, offset: 5 })!.caret;
+
+  expect(imageAtCursorSprig.read(store, resources)).toMatchObject({
+    bounds: { height: 80, left: start.left, top: start.top, width: 120 },
+    maxWidth: 120,
+  });
 });

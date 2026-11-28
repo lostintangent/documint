@@ -16,9 +16,8 @@ import {
   hasLineBlockTints,
   noBlockTints,
   resolveDocumentFrameLineBackgrounds,
-  type ActiveBlockBackgroundFrame,
-  type DocumentChangeBackgroundFrame,
-} from "./backgrounds";
+  type BlockBackgroundFrame,
+} from "../block-tints";
 import {
   resolveCommentHighlightFrames,
   resolveSelectionHighlightFrame,
@@ -28,13 +27,13 @@ import {
 } from "./ranges";
 import type { DocumentFrameLineText } from "./text";
 import { resolveDocumentFrameLineText } from "./text";
-import { resolveListMarkerFrame, type ListMarkerFrame } from "../chrome/list-markers";
+import { resolveListMarkerFrame, type ListMarkerFrame } from "./list-markers";
 import type { DocumentChangeResolver } from "../document-changes";
 
 export type DocumentFrameLine = DocumentFrameLineText & {
-  readonly activeBlockBackground: ActiveBlockBackgroundFrame | null;
+  readonly activeBlockBackground: BlockBackgroundFrame | null;
   readonly blockPulse: BlockPulseFrame | null;
-  readonly documentChangeBackground: DocumentChangeBackgroundFrame | null;
+  readonly documentChangeBackground: BlockBackgroundFrame | null;
   readonly commentHighlights: readonly CommentHighlightFrame[];
   readonly layoutLine: EditorLayoutState["layout"]["lines"][number];
   readonly listMarker: ListMarkerFrame | null;
@@ -79,7 +78,6 @@ export function resolveDocumentFrameLine({
   const indexedBlock =
     line.blockPath === null ? null : resolveIndexedBlock(editorState.documentIndex, line.blockPath);
   const block = indexedBlock?.block ?? null;
-  const runtimeBlockPath = indexedBlock?.path ?? null;
   const indexedText = resolveIndexedText(editorState.documentIndex, line.path);
   // The target resolves only on a list item's first visual line, which carries its marker and pulse.
   const listMarkerTarget = resolveListMarkerTarget(editorState, line, layoutState.layout.options);
@@ -100,10 +98,8 @@ export function resolveDocumentFrameLine({
     ...(hasLineBlockTints(block)
       ? resolveDocumentFrameLineBackgrounds({
           activeBlockPath,
-          blockFlashes: effects.blockFlashes,
           documentChange: resolveDocumentChange(editorState, indexedBlock, line.path),
           line,
-          runtimeBlockPath,
           theme,
           width,
         })

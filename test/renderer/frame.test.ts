@@ -183,7 +183,6 @@ describe("DocumentFrame chrome and block rows", () => {
     const line = lineFrameForPath(frame, first.path);
 
     expect(line.activeBlockBackground).toMatchObject({
-      activeFlash: null,
       color: resolvedLightTheme.activeBlockBackground,
     });
     expect(line.documentChangeBackground).toMatchObject({

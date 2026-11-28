@@ -51,12 +51,12 @@ describe("editor node anchors", () => {
     expect(resolved.status === "matched" ? resolved.editorPath : null).toBe("root.1.children.0");
   });
 
-  test("reports unmatched when the previous path has no node", () => {
+  test("reports absent when the previous path has no node", () => {
     const previousIndex = createIndex("Target\n");
     const nextIndex = createIndex("Target\n");
 
     expect(resolveNodeAnchorForPath(previousIndex, "root.5", nextIndex)).toEqual({
-      status: "unmatched",
+      status: "absent",
     });
   });
 });

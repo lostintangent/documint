@@ -1,5 +1,6 @@
 // Owns the low-level primitives every text painter draws through. Text runs,
-// decorations, and effects all paint into glyph space; they share two jobs:
+// decorations, and effects all paint into glyph space; they share three jobs:
+//   - splitting text runs at range edges (`forEachTextRangeSpan`)
 //   - drawing a colored background behind glyph rows
 //     (`paintTextBackground`)
 //   - re-drawing text glyphs at a new color clipped to a sub-range, with
@@ -7,30 +8,78 @@
 // Keeping these here means a new text effect (squiggles, etc.) has a single
 // place to reach for instead of re-deriving each primitive.
 
-import { resolveCenteredTextBaseline, resolveFontMetrics } from "@/editor/text/measure";
-
-export const textDecorationMinimumWidth = 2;
-export const textDecorationThickness = 1.25;
+import { resolveFontMetrics } from "@/editor/text/measure";
+import { collectRangeBoundaries, rangeOverlapsSegment, type TextRange } from "@/editor/text/ranges";
+import type { DocumentFrameLine } from "@/renderer/frame";
+import { isTextRunSegment, type TextRunSegment } from "@/renderer/frame/line/text-segments";
+import { resolveLineSegmentBounds } from "@/renderer/frame/line/text-geometry";
 
 const textBackgroundBottomPadding = 1;
 const textBackgroundHorizontalPadding = 1;
 const textBackgroundTopPadding = 2;
 const textBackgroundVerticalNudge = -1;
 
-export function resolveStrikethroughTop(textBaseline: number, lineHeight: number, font: string) {
-  const { ascent } = resolveFontMetrics(font);
-  const lineTop = textBaseline - resolveCenteredTextBaseline(lineHeight, font);
+// Splits each text run on the line at range edges and visits every span with
+// the first range covering it. Span bounds come from layout, which snaps an
+// edge inside a grapheme to that grapheme's left side, so each grapheme paints
+// with the range covering its last code unit.
+export function forEachTextRangeSpan<TRange extends TextRange>(
+  context: CanvasRenderingContext2D,
+  lineFrame: DocumentFrameLine,
+  ranges: readonly TRange[] | null,
+  visit: (textSegment: TextRunSegment, range: TRange, left: number, right: number) => void,
+) {
+  if (!ranges?.length) {
+    return;
+  }
 
-  return Math.max(lineTop + 2, textBaseline - Math.round(ascent * 0.32));
-}
+  const { layoutLine } = lineFrame;
+  const lineRanges = ranges.filter((range) =>
+    rangeOverlapsSegment(range, layoutLine.start, layoutLine.end),
+  );
 
-export function resolveUnderlineTop(textBaseline: number, lineHeight: number, font: string) {
-  const { descent } = resolveFontMetrics(font);
-  const descentInset = Math.max(1, Math.round(Math.max(2, descent) * 0.35));
-  const glyphBottom = textBaseline + descent - descentInset;
-  const lineTop = textBaseline - resolveCenteredTextBaseline(lineHeight, font);
+  if (lineRanges.length === 0) {
+    return;
+  }
 
-  return Math.min(lineTop + lineHeight - 4, glyphBottom);
+  for (const textSegment of lineFrame.segments) {
+    if (!isTextRunSegment(textSegment) || textSegment.text.length === 0) {
+      continue;
+    }
+
+    const { start, end } = textSegment;
+    const segmentRanges = lineRanges.filter((range) => rangeOverlapsSegment(range, start, end));
+
+    if (segmentRanges.length === 0) {
+      continue;
+    }
+
+    context.font = textSegment.font;
+
+    let spanStart = start;
+
+    for (const spanEnd of collectRangeBoundaries(start, end, segmentRanges)) {
+      if (spanEnd === spanStart) {
+        continue;
+      }
+
+      for (const range of segmentRanges) {
+        if (rangeOverlapsSegment(range, spanStart, spanEnd)) {
+          const { left, right } = resolveLineSegmentBounds(
+            layoutLine,
+            lineFrame.textLeft,
+            spanStart,
+            spanEnd,
+          );
+
+          visit(textSegment, range, left, right);
+          break;
+        }
+      }
+
+      spanStart = spanEnd;
+    }
+  }
 }
 
 export function paintTextBackground(

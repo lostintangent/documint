@@ -37,13 +37,17 @@ test("detects active resources only when their line is visible", () => {
   };
 
   expect(
-    hasActiveResourcesInViewport(state, beforeResourceViewport, resources.resourceRegistry),
+    hasActiveResourcesInViewport(
+      state.documentIndex,
+      beforeResourceViewport,
+      resources.resourceRegistry,
+    ),
   ).toBe(false);
-  expect(hasActiveResourcesInViewport(state, resourceViewport, resources.resourceRegistry)).toBe(
-    true,
-  );
   expect(
-    hasActiveResourcesInViewport(state, resourceViewport, {
+    hasActiveResourcesInViewport(state.documentIndex, resourceViewport, resources.resourceRegistry),
+  ).toBe(true);
+  expect(
+    hasActiveResourcesInViewport(state.documentIndex, resourceViewport, {
       ...resources.resourceRegistry,
       active: new Set(["demo-resource://note/complete"]),
     }),

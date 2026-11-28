@@ -16,7 +16,7 @@ import {
 import { resolveDevicePixelRatio } from "../lib/canvas";
 import { REMOTE_URL, type DocumentStorage } from "../lib/storage";
 import { imageAtCursorSprig, imageUrlsSprig, useEditorCommand, useSprig } from "../store";
-import type { ResizeHandle } from "../Documint";
+import type { ResizeHandle, ResizeHandleProps } from "./useSelection";
 
 const IMAGE_MIN_WIDTH = 48;
 
@@ -30,14 +30,7 @@ type ImageResizeDrag = {
   startY: number;
 };
 
-type ImageHandleProps = {
-  onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => void;
-  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
-  onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
-  onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
-};
-
-export type ImagesApi = {
+type ImagesApi = {
   hasLoadingImages: boolean;
   imageHandle: ResizeHandle | null;
   persistImage: (file: File) => Promise<string | null>;
@@ -219,7 +212,7 @@ export function useImages(
 
   /* Image handle props */
 
-  const createHandleProps = (direction: 1 | -1): ImageHandleProps => ({
+  const createHandleProps = (direction: 1 | -1): ResizeHandleProps => ({
     onPointerCancel: endImageResize,
     onPointerDown: (event) => startImageResize(event, direction),
     onPointerMove: resizeImageFromDrag,

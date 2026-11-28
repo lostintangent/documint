@@ -4,7 +4,8 @@
 //   - `spliceText` — the hot path for typing, paste-as-text, and cross-path
 //     deletes. Inline edits inside one path use indexed inline projections;
 //     anything that crosses a path boundary is reframed as a structural
-//     splice with a synthesized one-paragraph fragment.
+//     splice with a synthesized one-paragraph fragment. A range starting in
+//     a table cell instead clears what it covers and then edits that cell.
 //   - `replaceWithBlocks` — the structural path. Replaces the selection with
 //     an arbitrary `Block[]` fragment, taking care of trimming the boundary
 //     roots, joining the fragment to them at the seams, and re-targeting the
@@ -19,15 +20,15 @@ import {
   cloneBlockTree,
   createParagraphTextBlock,
   createTableCell as createDocumentTableCell,
-  rebuildCodeBlock,
-  rebuildRawBlock,
+  rebuildSourceBlock,
   rebuildTableBlock,
   rebuildTextBlock,
   spliceDocument,
   type Block,
+  type TableBlock,
 } from "@/document";
-import { carryComments } from "../../anchors";
-import { trimBlockToPrefix, trimBlockToSuffix } from "../fragments/blocks";
+import { carryComments } from "../../anchors/comments/carry";
+import { clearTableText, isTableEdge, trimBlock } from "../fragments/blocks";
 import { mergeTrimmedBlocks } from "./fragments";
 import { resolveIndexedText } from "../index/query";
 import { replaceEditorBlock, replaceIndexedDocument, spliceDocumentIndex } from "../index/splice";
@@ -69,6 +70,19 @@ export function spliceText(
     return replaceInSinglePath(documentIndex, normalized, text);
   }
 
+  // Like Google Docs, a range starting in a table cell clears its text and
+  // keeps the table, unless it covers the whole table, and the text then goes
+  // into that cell.
+  const cleared = clearRangeFromTableCell(documentIndex, selection);
+
+  if (cleared) {
+    const { start } = normalized;
+
+    return text.length > 0
+      ? replaceInSinglePath(cleared, { collapsed: true, end: start, start }, text)
+      : { documentIndex: cleared, selection: target.path(start.path, start.offset) };
+  }
+
   // Cross-path text edits reuse the structural path — model the inserted
   // text as a single-paragraph fragment so seam logic (text-like absorb,
   // bridge-merge) lives in one place. The merge itself reports what got
@@ -77,6 +91,43 @@ export function spliceText(
   const fragment = text.length > 0 ? [createParagraphTextBlock(text)] : [];
 
   return replaceWithBlocks(documentIndex, selection, fragment);
+}
+
+// Returns null when the range doesn't start in a table it leaves standing.
+function clearRangeFromTableCell(
+  documentIndex: DocumentIndex,
+  selection: EditorSelection,
+): DocumentIndex | null {
+  const range = resolveFragmentRange(documentIndex, selection);
+  const cell = range?.start.tableCell;
+
+  if (!range || !cell) {
+    return null;
+  }
+
+  const { end, start } = range;
+  const sameTable = end.tableCell?.tablePath === cell.tablePath;
+
+  if (isTableEdge(start, "start") && (!sameTable || isTableEdge(end, "end"))) {
+    return null;
+  }
+
+  if (!sameTable) {
+    return replaceWithBlocks(documentIndex, selection, []).documentIndex;
+  }
+
+  const nextDocumentIndex = replaceEditorBlock(documentIndex, cell.tablePath, (table) =>
+    clearTableText(table as TableBlock, start, end),
+  )!;
+
+  return carryComments(documentIndex, nextDocumentIndex, {
+    edit: {
+      endOffset: start.text.length,
+      insertedText: "",
+      path: start.path,
+      startOffset: start.offset,
+    },
+  });
 }
 
 function replaceMetadataText(
@@ -156,9 +207,9 @@ export function replaceWithBlocks(
 
   const { end, start } = range;
   const merged = mergeTrimmedBlocks(
-    trimBlockToPrefix(start.root, start),
+    trimBlock(start.root, start, "prefix"),
     fragment.map(cloneBlockTree),
-    trimBlockToSuffix(end.root, end),
+    trimBlock(end.root, end, "suffix"),
   );
   const replacementBlocks =
     merged.blocks.length > 0 ? merged.blocks : [createParagraphTextBlock("")];
@@ -257,7 +308,13 @@ function replaceBlockPathText(
   if ("cell" in indexedText && block.type === "table") {
     const { cellIndex, rowIndex } = indexedText;
     const nextCell = createDocumentTableCell(
-      editIndexedInlines(indexedText.inlines, startOffset, endOffset, replacementText),
+      editIndexedInlines(
+        indexedText.cell.children,
+        indexedText.inlines,
+        startOffset,
+        endOffset,
+        replacementText,
+      ),
     );
 
     return rebuildTableBlock(
@@ -276,7 +333,13 @@ function replaceBlockPathText(
   if ("inlines" in indexedText && (block.type === "heading" || block.type === "paragraph")) {
     return rebuildTextBlock(
       block,
-      editIndexedInlines(indexedText.inlines, startOffset, endOffset, replacementText),
+      editIndexedInlines(
+        block.children,
+        indexedText.inlines,
+        startOffset,
+        endOffset,
+        replacementText,
+      ),
     );
   }
 
@@ -284,9 +347,8 @@ function replaceBlockPathText(
 
   switch (block.type) {
     case "code":
-      return rebuildCodeBlock(block, nextText);
     case "raw":
-      return rebuildRawBlock(block, nextText);
+      return rebuildSourceBlock(block, nextText);
     default:
       throw new Error(`Path text replacement is not supported for block type: ${block.type}`);
   }

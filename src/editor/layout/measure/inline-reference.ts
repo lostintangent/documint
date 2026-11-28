@@ -3,22 +3,32 @@
 // one normalized measurement shape instead of branching on every reference
 // kind in every measurement phase.
 
+import type { Mention } from "@/document";
 import {
   createResourceIconSignature,
-  resolveInlineResource,
+  resolveResource,
+  type DocumentResourceIcon,
   type DocumentResources,
 } from "@/editor/resources";
 import { inlineMarks, type IndexedInline } from "../../state";
 import { resolveInlineTextStyle } from "../../text/fonts";
 import { resolveInlineImageDimensions, resolveInlineImageSignature } from "./inline-image";
-import { measureInlineMentionWidth } from "./inline-mention";
-import {
-  measureInlineResourceIconSegmentWidth,
-  measureInlineResourceWidth,
-} from "./inline-resource";
 import type { BlockTypography, LayoutTextInput } from "./text";
 
-export type InlineReferenceMeasurement = {
+// Mentions and resources render as pills that occupy one object-replacement
+// character in editor text, so layout measures each pill's visual width for
+// that single reference coordinate. Paint shares the padding and icon size.
+export const mentionHorizontalPadding = 4;
+const mentionMinimumWidth = 18;
+export const resourceHorizontalPadding = 7;
+const resourceIconSegmentHorizontalPadding = 5;
+const resourceMinimumIconSegmentWidth = 22;
+const resourceMinimumWidth = 30;
+export const resourceVectorIconSize = 13;
+
+type MeasureContext = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+
+type InlineReferenceMeasurement = {
   height: number;
   inlineReference: LayoutInlineReference;
 };
@@ -45,14 +55,14 @@ export type LayoutInlineReference =
       width: number;
     };
 
-export type InlineReferenceSignature = {
+type InlineReferenceSignature = {
   hasMutableResourceDependency: boolean;
   signature: string;
 };
 
 export function resolveInlineReferenceMeasurement(
   run: IndexedInline,
-  context: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
+  context: MeasureContext,
   {
     availableWidth,
     container,
@@ -66,7 +76,7 @@ export function resolveInlineReferenceMeasurement(
   },
 ): InlineReferenceMeasurement | null {
   if (run.node.type === "image") {
-    const dimensions = resolveInlineImageDimensions(run, resources, {
+    const dimensions = resolveInlineImageDimensions(run.node, resources, {
       availableWidth,
       emSize: typography.baseFontSize,
       standalone: run.start === 0 && run.end === container.text.length,
@@ -102,7 +112,7 @@ export function resolveInlineReferenceMeasurement(
     return null;
   }
 
-  const resource = resolveInlineResource(run, resources.resourceRegistry);
+  const resource = resolveResource(run.node, resources.resourceRegistry);
 
   if (!resource) {
     return null;
@@ -130,7 +140,7 @@ export function resolveInlineReferenceSignature(
   if (run.node.type === "image") {
     return {
       hasMutableResourceDependency: true,
-      signature: resolveInlineImageSignature(run, resources),
+      signature: resolveInlineImageSignature(run.node, resources),
     };
   }
 
@@ -145,7 +155,7 @@ export function resolveInlineReferenceSignature(
     return null;
   }
 
-  const resource = resolveInlineResource(run, resources.resourceRegistry);
+  const resource = resolveResource(run.node, resources.resourceRegistry);
 
   if (!resource) {
     return null;
@@ -155,4 +165,39 @@ export function resolveInlineReferenceSignature(
     hasMutableResourceDependency: true,
     signature: `resource:${resource.url}:${resource.label}:${createResourceIconSignature(resource.icon)}`,
   };
+}
+
+function measureInlineMentionWidth(context: MeasureContext, mention: Mention) {
+  return Math.max(
+    mentionMinimumWidth,
+    context.measureText(`@${mention.name}`).width + mentionHorizontalPadding * 2,
+  );
+}
+
+function measureInlineResourceWidth(
+  context: MeasureContext,
+  label: string,
+  iconSegmentWidth: number,
+) {
+  return Math.max(
+    resourceMinimumWidth,
+    context.measureText(label).width + iconSegmentWidth + resourceHorizontalPadding * 2,
+  );
+}
+
+function measureInlineResourceIconSegmentWidth(
+  context: MeasureContext,
+  icon: DocumentResourceIcon | null,
+) {
+  if (!icon) {
+    return 0;
+  }
+
+  const iconWidth =
+    typeof icon === "string" ? context.measureText(icon).width : resourceVectorIconSize;
+
+  return Math.max(
+    resourceMinimumIconSegmentWidth,
+    iconWidth + resourceIconSegmentHorizontalPadding * 2,
+  );
 }

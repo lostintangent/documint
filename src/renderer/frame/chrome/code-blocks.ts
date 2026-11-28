@@ -9,10 +9,9 @@ import {
   type LayoutRect,
 } from "@/editor/layout";
 import { resolveIndexedBlock, type EditorState } from "@/editor/state";
-import type { BlockFlashFrame } from "../../effects";
 import type { ResolvedEditorTheme } from "../../theme";
 import type { DocumentChangeResolver } from "../document-changes";
-import { resolveActiveFlash, resolveBlockTints, type BlockTintFrames } from "../line/backgrounds";
+import { resolveBlockTints, type BlockTintFrames } from "../block-tints";
 
 export type CodeBlockSurfaceFrame = BlockTintFrames & {
   path: string;
@@ -21,7 +20,6 @@ export type CodeBlockSurfaceFrame = BlockTintFrames & {
 
 export function resolveCodeBlockSurfaces({
   activeBlockPath,
-  blockFlashes,
   editorState,
   layout,
   resolveDocumentChange,
@@ -30,7 +28,6 @@ export function resolveCodeBlockSurfaces({
   width,
 }: {
   activeBlockPath: string | null;
-  blockFlashes: ReadonlyMap<string, BlockFlashFrame>;
   editorState: EditorState;
   layout: DocumentLayout;
   resolveDocumentChange: DocumentChangeResolver;
@@ -50,17 +47,13 @@ export function resolveCodeBlockSurfaces({
     }
 
     const indexedBlock = resolveIndexedBlock(editorState.documentIndex, block.blockPath);
-    const isActiveBlock = block.blockPath === activeBlockPath;
     const documentChange = resolveDocumentChange(editorState, indexedBlock, block.blockPath);
     const rect = resolveCodeBlockSurfaceRect(layout, editorState, block, bounds);
 
     surfaces.push({
       ...resolveBlockTints({
-        activeFlash: isActiveBlock
-          ? resolveActiveFlash(blockFlashes, indexedBlock?.path ?? null)
-          : null,
         documentChange,
-        isActiveBlock,
+        isActiveBlock: block.blockPath === activeBlockPath,
         // Tints span the full editor width, like a text block's line tints.
         rect: { ...rect, left: 0, width },
         theme,

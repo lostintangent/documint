@@ -14,7 +14,6 @@ export type {
 export {
   findInlinesInRange,
   inlineMarks,
-  indexedInlineText,
   indexedOffsetToPlainTextOffset,
   plainTextOffsetToIndexedOffset,
 } from "./index/inlines";
@@ -50,7 +49,6 @@ export {
   resolveAdjacentEditorPathWithTextOutsideBlock,
   resolveAdjacentEditorPathWithTextInFlow,
   nextBlockInFlow,
-  previousBlockInFlow,
   resolveBlockTextPathBoundary,
   resolveDocumentTextPathBoundary,
   resolveEditorPosition,
@@ -68,7 +66,6 @@ export type { ResolvedEditorPosition } from "./index/query";
 export {
   areSelectionPointsEqual,
   getCaretTextContext,
-  getSelectionContext,
   getSelectionFormatting,
   getSelectionRange,
   isSelectionCollapsed,
@@ -83,7 +80,6 @@ export type {
   EditorSelectionPoint,
   EditorSelectionRange,
   NormalizedEditorSelection,
-  SelectionContext,
   SelectionFormatting,
 } from "./selection";
 
@@ -92,13 +88,7 @@ export { readEditorEffects, takeEditorEffects } from "./effects";
 export type { EditorEffect, TextDeletedEffect, TextInsertedEffect } from "./effects";
 
 // State
-export {
-  createEditorState,
-  redoEditorState,
-  setSelection,
-  setSelectionPoint,
-  undoEditorState,
-} from "./reducer/state";
+export { createEditorState, setSelection, setSelectionPoint } from "./reducer/state";
 
 export type { EditorState } from "./types";
 

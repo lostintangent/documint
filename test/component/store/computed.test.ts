@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { createStore, type DocumintStore } from "@/component/store";
 import { createParameterizedSprig, createComputedSprig } from "@/component/store/core/computed";
 import {
+  activeBlockPathSprig,
   activeCommentIndexSprig,
-  documentCompletionSprig,
 } from "@/component/store/editor/computed-sprigs";
 import {
   documentIndexSprig,
@@ -234,32 +234,6 @@ describe("computed sprigs", () => {
     expect(second?.[0]?.status).toBe("Editing");
   });
 
-  test("derives document completion from the active editor selection", () => {
-    const state = setup("Hello @Ja\n");
-    const store = createStore(state.documentIndex.document);
-    const path = getPath(store.editor.getState(), "Hello @Ja");
-    store.editor.command(setSelection, { path: path.path, offset: path.text.length });
-
-    expect(
-      documentCompletionSprig.read(store, [
-        {
-          trigger: "@",
-          items: [
-            { label: "Jane", id: "u-jane" },
-            { label: "John", id: "u-john" },
-          ],
-        },
-      ]),
-    ).toEqual({
-      path: path.path,
-      trigger: "@",
-      query: "Ja",
-      triggerStart: 6,
-      caret: 9,
-      matches: [{ label: "Jane", id: "u-jane" }],
-    });
-  });
-
   test("derives the active comment thread index", () => {
     let state = setup("alpha beta\n");
     const path = getPath(state, "alpha beta");
@@ -280,6 +254,19 @@ describe("computed sprigs", () => {
 
     expect(activeCommentIndexSprig.read(store, false)).toBe(0);
     expect(activeCommentIndexSprig.read(store, true)).toBeNull();
+  });
+
+  test("follows the caret end of a selection that spans blocks", () => {
+    const state = setup("alpha\n\nbeta\n");
+    const store = createStore(state.documentIndex.document);
+    const alpha = getPath(store.editor.getState(), "alpha");
+    const beta = getPath(store.editor.getState(), "beta");
+    store.editor.command(setSelection, {
+      anchor: { path: alpha.path, offset: 0 },
+      focus: { path: beta.path, offset: 2 },
+    });
+
+    expect(activeBlockPathSprig.read(store)).toEqual(beta.path);
   });
 });
 

@@ -1,19 +1,15 @@
 import { insertMention, replaceTextRange } from "@/editor";
 import { useCompletions, type CompletionController } from "./useCompletions";
-import { type ActiveCompletion, type CompletionItem, type CompletionSource } from "./completions";
+import { type CompletionItem, type CompletionSource } from "./completions";
 import {
+  documentCompletionSprig,
   resolveDocumentCompletionApplication,
   type DocumentCompletion,
 } from "./document-completions";
-import {
-  documentCompletionSprig,
-  useEditorCommand,
-  useSprig,
-  type EditorStateTransition,
-} from "../store";
+import { useEditorCommand, useSprig, type EditorStateTransition } from "../store";
 import type { CompletionLeaf } from "../overlays/leaves/core/shared";
 
-export type DocumentCompletionsController = {
+type DocumentCompletionsController = {
   handleBeforeInput: CompletionController["handleBeforeInput"];
   handleKeyDown: CompletionController["handleKeyDown"];
   leaf: CompletionLeaf | null;
@@ -83,11 +79,7 @@ export function useDocumentCompletions({
   };
 }
 
-function documentCompletionKey(completion: ActiveCompletion) {
-  if (!("path" in completion) || typeof completion.path !== "string") {
-    return null;
-  }
-
+function documentCompletionKey(completion: DocumentCompletion) {
   return [
     completion.path,
     completion.trigger,

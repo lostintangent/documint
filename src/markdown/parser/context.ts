@@ -1,5 +1,11 @@
+/**
+ * Owns the state one parse threads through its readers: the line cursor that
+ * block readers advance, and the parse context (normalized options plus link
+ * reference definitions) that block and inline readers share.
+ */
+
 import { normalizeResourceProtocol, type MentionTarget } from "@/document";
-import type { MarkdownOptions } from "../shared";
+import { lineFeed, type MarkdownOptions } from "../shared";
 
 export type MarkdownParseContext = {
   // Keyed by normalized label, and the first definition wins.
@@ -29,4 +35,36 @@ export function createMarkdownParseContext({
         )
       : null,
   };
+}
+
+// --- Line cursor ---
+
+export type MarkdownLineCursor = {
+  index: number;
+  lines: string[];
+};
+
+export function createCursor(source: string): MarkdownLineCursor {
+  const normalized = source.includes("\r") ? source.replace(/\r\n/g, lineFeed) : source;
+
+  return {
+    index: 0,
+    lines: normalized.split(lineFeed),
+  };
+}
+
+export function currentLine(cursor: MarkdownLineCursor) {
+  return cursor.lines[cursor.index] ?? "";
+}
+
+export function isBlankLine(line: string) {
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+
+    if (character !== " " && character !== "\t") {
+      return false;
+    }
+  }
+
+  return true;
 }

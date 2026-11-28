@@ -21,7 +21,7 @@ type CanvasViewport = {
   top: number;
 };
 
-export type EditorViewport = {
+type EditorViewport = {
   height: number;
   top: number;
   width: number;

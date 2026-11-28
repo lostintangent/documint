@@ -6,8 +6,9 @@ import {
   captureTextAnchor,
   createCommentThread,
   createDocument,
-  createHeadingTextBlock,
+  createHeadingBlock,
   createParagraphTextBlock,
+  createText,
   listAnchorContainers,
   type AnchorContainer,
 } from "@/document";
@@ -69,10 +70,7 @@ export function createTestDocument(blocks: Block[]): Document {
 
 export function createSampleBlocks(): Block[] {
   return [
-    createHeadingTextBlock({
-      depth: 1,
-      text: "Sample",
-    }),
+    createHeadingBlock({ children: [createText("Sample")], depth: 1 }),
     createParagraphTextBlock("alpha"),
   ];
 }

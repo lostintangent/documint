@@ -2,19 +2,16 @@ import { rootBlockPath, type ListBlock } from "@/document";
 import type { DocumentIndex } from "../../../index/types";
 import type { DeletionDirection } from "../../../effects";
 import type { EditorState, EditorStateAction } from "../../../types";
-import {
-  resolveDeletionContext,
-  type DeletionContext,
-  type RootTextBlockContext,
-} from "../../context";
 import { resolveAdjacentEditorPathWithTextInFlow, resolveRootBlock } from "../../../index/query";
-import { isSelectionCollapsed, target } from "../../../selection";
+import { isSelectionCollapsed, target, type EditorSelectionPoint } from "../../../selection";
 import { resolveSelectionTextReplacement } from "../insertion/replace";
 import { areCompatibleLists } from "../shared";
 import {
   joinLists,
-  shiftedBlockPathTarget,
+  resolveBoundaryPathContext,
   resolveInFlowBoundaryDelete,
+  shiftedBlockPathTarget,
+  type BoundaryPathContext,
 } from "./boundary-collapse";
 import { resolveBlockDemotion } from "./block-demote";
 import { resolveCharacterDelete } from "./character";
@@ -55,26 +52,31 @@ export function resolveDeletion(
   return (
     resolveExpandedSelectionDelete(state) ??
     resolveCharacterDelete(state, direction) ??
-    resolveStructuralDelete(state.documentIndex, resolveDeletionContext(state, direction))
+    resolveStructuralDelete(state.documentIndex, state.selection.focus, direction)
   );
 }
 
+// Table cells have no structural deletion: their boundaries are handled by
+// character delete and same-path splices upstream.
 function resolveStructuralDelete(
   documentIndex: DocumentIndex,
-  ctx: DeletionContext | null,
+  { offset, path }: EditorSelectionPoint,
+  direction: DeletionDirection,
 ): EditorStateAction | null {
-  if (!ctx || !ctx.atBoundary) {
+  const current = resolveBoundaryPathContext(documentIndex, path);
+
+  if (
+    !current ||
+    current.blockPath !== path ||
+    offset !== (direction === "backward" ? 0 : current.text.length)
+  ) {
     return null;
   }
 
-  if (ctx.direction === "backward") {
-    const override = resolveBackwardOverride(ctx, documentIndex);
-    if (override) {
-      return override;
-    }
-  }
-
-  return resolveInFlowBoundaryDelete(documentIndex, ctx.path, ctx.empty, ctx.direction);
+  return (
+    (direction === "backward" ? resolveBackwardOverride(documentIndex, current) : null) ??
+    resolveInFlowBoundaryDelete(documentIndex, current, direction)
+  );
 }
 
 function resolveExpandedSelectionDelete(state: EditorState): EditorStateAction | null {
@@ -84,18 +86,13 @@ function resolveExpandedSelectionDelete(state: EditorState): EditorStateAction |
 }
 
 function resolveBackwardOverride(
-  ctx: DeletionContext,
   documentIndex: DocumentIndex,
+  current: BoundaryPathContext,
 ): EditorStateAction | null {
-  const demoted = resolveBlockDemotion(documentIndex, ctx.path, ctx.rootIndex);
-  if (demoted) return demoted;
-
-  if (ctx.kind === "rootTextBlock") {
-    const merged = mergeAdjacentListsAroundEmptyParagraph(ctx, documentIndex);
-    if (merged) return merged;
-  }
-
-  return null;
+  return (
+    resolveBlockDemotion(documentIndex, current.path, current.rootIndex) ??
+    mergeAdjacentListsAroundEmptyParagraph(documentIndex, current)
+  );
 }
 
 // Backspace on an empty paragraph sandwiched between two compatible
@@ -105,25 +102,20 @@ function resolveBackwardOverride(
 // matches. Structurally beyond what the in-flow rule produces (it
 // would just delete the paragraph and leave the two lists side-by-
 // side without joining them), so it's a list-shaped override on the
-// rootTextBlock case.
+// root paragraph case.
 function mergeAdjacentListsAroundEmptyParagraph(
-  ctx: RootTextBlockContext,
   documentIndex: DocumentIndex,
+  current: BoundaryPathContext,
 ): EditorStateAction | null {
-  if (!isEmptyParagraph(ctx)) {
-    return null;
-  }
+  const isEmptyRootParagraph =
+    current.blockPath === rootBlockPath(current.rootIndex) &&
+    current.block.type === "paragraph" &&
+    current.text.length === 0;
+  const lists = isEmptyRootParagraph
+    ? resolveAdjacentCompatibleLists(documentIndex, current.rootIndex)
+    : null;
 
-  const lists = resolveAdjacentCompatibleLists(documentIndex, ctx.rootIndex);
-  if (!lists) {
-    return null;
-  }
-
-  return mergeAdjacentLists(documentIndex, ctx, lists);
-}
-
-function isEmptyParagraph(ctx: RootTextBlockContext): boolean {
-  return ctx.block.type === "paragraph" && ctx.empty;
+  return lists ? mergeAdjacentLists(documentIndex, current, lists) : null;
 }
 
 function resolveAdjacentCompatibleLists(
@@ -142,7 +134,7 @@ function resolveAdjacentCompatibleLists(
 
 function mergeAdjacentLists(
   documentIndex: DocumentIndex,
-  ctx: RootTextBlockContext,
+  ctx: BoundaryPathContext,
   lists: AdjacentLists,
 ): EditorStateAction {
   // Land the caret where the universal in-flow rule would: at the end

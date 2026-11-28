@@ -20,12 +20,17 @@ import {
   type SelectionLeaf,
 } from "../overlays/leaves/sprigs";
 import { equalShallowObject } from "../store/core/equality";
-import type { ResizeHandle } from "../Documint";
 import type { FocusInput } from "./useInput";
 
 type SelectionHandleKind = "start" | "end";
 
-type SelectionHandleProps = {
+// The drag handles at both ends of a selection or a selected image.
+export type ResizeHandle = {
+  end: { left: number; props: ResizeHandleProps; top: number };
+  start: { left: number; props: ResizeHandleProps; top: number };
+};
+
+export type ResizeHandleProps = {
   onPointerCancel: (event: PointerEvent<HTMLDivElement>) => void;
   onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
   onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
@@ -129,7 +134,7 @@ export function useSelection({
     autoScrollDuringDrag(event);
   });
 
-  const createHandleProps = (kind: SelectionHandleKind): SelectionHandleProps => ({
+  const createHandleProps = (kind: SelectionHandleKind): ResizeHandleProps => ({
     onPointerCancel: clearDrag,
     onPointerDown: (event) => {
       const stationarySelectionPoint = resolveStationarySelectionPoint(normalizedSelection, kind);

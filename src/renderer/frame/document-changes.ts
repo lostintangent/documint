@@ -25,7 +25,7 @@ export type DocumentChangeFrameInput = DocumentChange & {
 
 export type TableCellDocumentChangeFrame = TableCellGeometryFrame & {
   readonly color: string;
-  readonly opacity: ReturnType<typeof resolveDocumentChangeOpacity>;
+  readonly opacity?: number;
 };
 
 export type DocumentChangeResolver = (
@@ -99,10 +99,6 @@ export function resolveDocumentChangeBackgroundColor(
   }
 }
 
-export function resolveDocumentChangeOpacity(change: DocumentChangeFrameEntry) {
-  return change.fade ? change.fade.progress : undefined;
-}
-
 export function resolveTableCellDocumentChanges({
   cells,
   editorState,
@@ -124,7 +120,7 @@ export function resolveTableCellDocumentChanges({
       frames.push({
         ...resolveTableCellGeometryFrame(cell),
         color: resolveDocumentChangeBackgroundColor(change, theme),
-        opacity: resolveDocumentChangeOpacity(change),
+        opacity: change.fade?.progress,
       });
     }
   }

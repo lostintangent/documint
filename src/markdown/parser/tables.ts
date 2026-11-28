@@ -2,9 +2,8 @@
  * Owns canonical GFM-style table parsing and helper logic.
  */
 import { createTableBlock, createTableCell, createTableRow } from "@/document";
-import { currentLine, type MarkdownLineCursor } from "./index";
+import { currentLine, type MarkdownLineCursor, type MarkdownParseContext } from "./context";
 import { parseInlines } from "./inlines";
-import type { MarkdownParseContext } from "./context";
 
 const tableAlignmentCell = /^:?-+:?$/;
 

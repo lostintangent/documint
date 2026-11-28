@@ -9,7 +9,6 @@ import {
   type PathBounds,
 } from "@/editor/layout";
 import { resolveIndexedBlock, type EditorState } from "@/editor/state";
-import type { BlockFlashFrame } from "../../effects";
 
 export type BandedGeometryFrame = {
   bands: readonly LayoutRect[];
@@ -25,10 +24,6 @@ export type TableCellChromeFrame = {
 };
 
 export type TableCellGeometryFrame = BandedGeometryFrame & { borderRect: LayoutRect };
-
-export type ActiveTableCellGeometryFrame = TableCellGeometryFrame & {
-  activeFlash: BlockFlashFrame | null;
-};
 
 export function resolveTableCellChrome({
   editorState,
@@ -79,14 +74,12 @@ export function resolveTableCellChrome({
 export function resolveActiveTableCellGeometry({
   activeBlockPath,
   activePath,
-  blockFlashes,
   cells,
 }: {
   activeBlockPath: string | null;
   activePath: string | null;
-  blockFlashes: ReadonlyMap<string, BlockFlashFrame>;
   cells: readonly TableCellChromeFrame[];
-}): ActiveTableCellGeometryFrame | null {
+}): TableCellGeometryFrame | null {
   if (!activeBlockPath || !activePath) {
     return null;
   }
@@ -95,12 +88,7 @@ export function resolveActiveTableCellGeometry({
     (cell) => cell.path === activePath && cell.blockPath === activeBlockPath,
   );
 
-  return activeCell
-    ? {
-        ...resolveTableCellGeometryFrame(activeCell),
-        activeFlash: blockFlashes.get(activeBlockPath) ?? null,
-      }
-    : null;
+  return activeCell ? resolveTableCellGeometryFrame(activeCell) : null;
 }
 
 // One band over the whole cell, so a tint covers its padding as well as its text.

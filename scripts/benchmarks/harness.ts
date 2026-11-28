@@ -1,4 +1,4 @@
-import { lightTheme, resolveEditorTheme } from "@/component/lib/themes";
+import { lightTheme, resolveEditorTheme } from "@/renderer";
 import type { EditorLayoutState } from "@/editor/layout";
 import {
   normalizeSelection,

@@ -15,7 +15,6 @@ describe("document node anchors", () => {
       const anchor = createAnchor(previous, "root.0");
 
       expect(resolveAnchor(next, anchor)).toMatchObject({
-        node: { plainText: "Target", type: "paragraph" },
         path: "root.1",
         status: "matched",
       });
@@ -27,7 +26,6 @@ describe("document node anchors", () => {
       const anchor = createAnchor(previous, "root.1");
 
       expect(resolveAnchor(next, anchor)).toMatchObject({
-        node: { plainText: "Target", type: "paragraph" },
         path: "root.2",
         status: "matched",
       });
@@ -116,7 +114,7 @@ describe("document node anchors", () => {
       });
     });
 
-    test("keeps duplicate nested block content ambiguous when only path and parent type match", () => {
+    test("keeps duplicate nested block content ambiguous when only its path matches", () => {
       const previous = parseDocument("> Target\n");
       const next = parseDocument("> Target\n>\n> Target\n");
       const anchor = createAnchor(previous, "root.0.children.0");
@@ -144,7 +142,6 @@ describe("document node anchors", () => {
       const anchor = createAnchor(previous, "root.0.rows.1.cells.1");
 
       expect(resolveAnchor(next, anchor)).toMatchObject({
-        node: { plainText: "two" },
         path: "root.0.rows.2.cells.1",
         status: "matched",
       });
@@ -161,7 +158,6 @@ describe("document node anchors", () => {
         rows: { nextHash: undefined, previousHash: undefined },
       });
       expect(resolveAnchor(next, anchor)).toMatchObject({
-        node: { plainText: "one" },
         path: "root.1.rows.0.cells.0",
         status: "matched",
       });
@@ -284,6 +280,21 @@ describe("document node anchors", () => {
       expect(resolveAnchor(next, anchor)).toEqual({
         status: "ambiguous",
       });
+    });
+
+    test("captures no anchor for table-cell paths outside the table", () => {
+      const document = parseDocument("| A | B |\n| - | - |\n| one | two |\n");
+
+      for (const path of [
+        "root.0.rows.-1.cells.0",
+        "root.0.rows.1.cells.-1",
+        "root.0.rows.3.cells.0",
+        "root.0.rows.1.cells.3",
+        "root.0.children.0.rows.1.cells.0",
+        "root.0.rows.1",
+      ]) {
+        expect(createDocumentNodeAnchor(document, path)).toBeNull();
+      }
     });
   });
 

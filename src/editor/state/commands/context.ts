@@ -24,7 +24,6 @@ import {
   type EditorSelection,
   type EditorSelectionRange,
 } from "../selection";
-import type { DeletionDirection } from "../effects";
 import type { EditorState } from "../types";
 
 // Semantic command context resolution. This module answers "what structural
@@ -35,9 +34,6 @@ import type { EditorState } from "../types";
 // --- Context shapes ---
 
 type TextContextFacts = {
-  atEnd: boolean;
-  atStart: boolean;
-  empty: boolean;
   offset: number;
   text: string;
 };
@@ -92,11 +88,6 @@ export type BlockContext =
   | ({ kind: "listItem" } & ListItemContext)
   | ({ kind: "blockquoteTextBlock" } & BlockquoteTextBlockContext)
   | ({ kind: "rootTextBlock" } & RootTextBlockContext);
-
-export type DeletionContext = Exclude<BlockContext, { kind: "tableCell" }> & {
-  atBoundary: boolean;
-  direction: DeletionDirection;
-};
 
 // --- Command context resolvers ---
 
@@ -153,18 +144,8 @@ function resolveInlineContainer(
     path === indexedBlock.path ? null : resolveIndexedTableCell(documentIndex, path);
 
   if (indexedCell) {
-    const table = indexedBlock.block;
-    const cell = indexedCell.cell;
-
-    return table.type === "table" && cell
-      ? {
-          block: table,
-          blockPath: indexedBlock.path,
-          cell,
-          children: cell.children,
-          kind: "tableCell",
-          path,
-        }
+    return isIndexedTableBlock(indexedBlock)
+      ? tableCellInlineContainer(indexedBlock, indexedCell, path)
       : null;
   }
 
@@ -259,46 +240,7 @@ function resolveBlockContextFromSelection(
   return null;
 }
 
-export function resolveDeletionContext(
-  state: EditorState,
-  direction: DeletionDirection,
-): DeletionContext | null {
-  const ctx = resolveBlockContextFromSelection(state.documentIndex, state.selection);
-
-  // No structural deletion semantic for table cells — backspace/forward-delete
-  // inside them is handled by character-delete or same-path splice paths
-  // upstream.
-  if (!ctx || ctx.kind === "tableCell") {
-    return null;
-  }
-
-  return {
-    ...ctx,
-    atBoundary: direction === "backward" ? ctx.atStart : ctx.atEnd,
-    direction,
-  };
-}
-
 // --- Structural context resolvers ---
-
-export function resolveRootTextBlockContextFromSelection(
-  documentIndex: DocumentIndex,
-  selection: EditorSelection,
-): RootTextBlockContext | null {
-  const path = selection.anchor.path;
-  const text = resolveEditorTextAtPath(documentIndex, path);
-  const indexedBlock = resolveIndexedBlockContainingPath(documentIndex, path);
-
-  return indexedBlock && text !== null
-    ? resolveRootTextBlockContextFromIndexedBlock(
-        documentIndex,
-        selection,
-        indexedBlock,
-        path,
-        text,
-      )
-    : null;
-}
 
 function resolveRootTextBlockContextFromIndexedBlock(
   documentIndex: DocumentIndex,
@@ -328,11 +270,11 @@ function resolveRootTextBlockContextFromIndexedBlock(
 
 // Root block insertions (code fence, table) replace an empty root paragraph.
 export function resolveRootBlockInsertionContext(state: EditorState): RootTextBlockContext | null {
-  const context = resolveRootTextBlockContextFromSelection(state.documentIndex, state.selection);
+  const context = resolveBlockContext(state);
 
-  return context?.block.type === "paragraph" &&
-    context.empty &&
-    context.atStart &&
+  return context?.kind === "rootTextBlock" &&
+    context.block.type === "paragraph" &&
+    context.text.length === 0 &&
     isSelectionCollapsed(state.selection)
     ? context
     : null;
@@ -489,7 +431,6 @@ function resolveListItemContextFromIndexedBlock(
 }
 
 export type TableCellContext = {
-  documentIndex: DocumentIndex;
   indexedCell: IndexedTableCell;
   indexedTable: IndexedTableBlock;
   inlineContainer: Extract<InlineContainer, { kind: "tableCell" }>;
@@ -498,19 +439,11 @@ export type TableCellContext = {
 
 type IndexedTableBlock = Extract<IndexedBlock, { kind: "cells" }> & { block: TableBlock };
 
-export function resolveTableCellContext(state: EditorState): TableCellContext | null {
-  return resolveTableCellContextFromPath(
-    state.documentIndex,
-    state.selection.focus.path,
-    state.selection,
-  );
-}
-
-function resolveTableCellContextFromPath(
-  documentIndex: DocumentIndex,
-  path: string,
-  selection: EditorSelection,
-): TableCellContext | null {
+export function resolveTableCellContext({
+  documentIndex,
+  selection,
+}: EditorState): TableCellContext | null {
+  const path = selection.focus.path;
   const indexedBlock = resolveIndexedBlockContainingPath(documentIndex, path);
 
   return indexedBlock
@@ -530,21 +463,26 @@ function resolveTableCellContextFromIndexedBlock(
     return null;
   }
 
-  const inlineContainer = {
-    block: indexedTable.block,
-    blockPath: indexedTable.path,
-    cell: indexedCell.cell,
-    children: indexedCell.cell.children,
-    kind: "tableCell" as const,
-    path,
-  };
-
   return {
-    documentIndex,
     indexedCell,
     indexedTable,
-    inlineContainer,
+    inlineContainer: tableCellInlineContainer(indexedTable, indexedCell, path),
     selection,
+  };
+}
+
+function tableCellInlineContainer(
+  indexedTable: IndexedTableBlock,
+  { cell }: IndexedTableCell,
+  path: string,
+): Extract<InlineContainer, { kind: "tableCell" }> {
+  return {
+    block: indexedTable.block,
+    blockPath: indexedTable.path,
+    cell,
+    children: cell.children,
+    kind: "tableCell",
+    path,
   };
 }
 
@@ -561,13 +499,7 @@ function resolveTextContextFacts(
   const normalized = normalizeSelection(documentIndex, selection);
   const offset = normalized.start.path === path ? normalized.start.offset : selection.anchor.offset;
 
-  return {
-    atEnd: offset === text.length,
-    atStart: offset === 0,
-    empty: text.length === 0,
-    offset,
-    text,
-  };
+  return { offset, text };
 }
 
 function clampOffset(offset: number, textLength: number) {

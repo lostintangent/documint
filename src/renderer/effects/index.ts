@@ -28,7 +28,7 @@ export type {
   TextInsertionFrame,
 } from "./types";
 
-export type ResolvedEffects = EffectGroups & {
+type ResolvedEffects = EffectGroups & {
   rendererEffects: readonly RendererEffect[];
 };
 

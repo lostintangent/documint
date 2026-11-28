@@ -2,60 +2,21 @@ import {
   createDocumentNodeAnchor,
   documentNodeAnchorKey,
   resolveDocumentNodeAnchors,
-  type Block,
-  type DocumentNodeAnchor,
-  type DocumentNodeAnchorResolution,
-  type TableCell,
 } from "@/document";
-import { resolveBlockTextPathBoundary, type DocumentIndex } from "../state";
+import { resolveBlockTextPathBoundary } from "../state/index/query";
+import type { DocumentIndex } from "../state/index/types";
 
 // `path` is the matched document node path. `editorPath` is the editor text
 // path a selection or effect should target, which differs for container blocks.
 export type EditorNodeAnchor =
   | {
-      anchor: DocumentNodeAnchor;
       editorPath: string | null;
       path: string;
       status: "matched";
     }
   | {
-      status: "ambiguous" | "unmatched";
+      status: "absent" | "ambiguous";
     };
-
-export function resolveNodeAnchors(
-  documentIndex: DocumentIndex,
-  anchors: readonly DocumentNodeAnchor[],
-): ReadonlyMap<string, EditorNodeAnchor> {
-  const matches = resolveDocumentNodeAnchors(documentIndex.document, anchors);
-  const resolved = new Map<string, EditorNodeAnchor>();
-
-  for (const anchor of anchors) {
-    const key = documentNodeAnchorKey(anchor);
-    const match = matches.get(key);
-    resolved.set(
-      key,
-      match ? editorNodeAnchorFromMatch(documentIndex, match) : { status: "unmatched" },
-    );
-  }
-
-  return resolved;
-}
-
-function editorNodeAnchorFromMatch(
-  documentIndex: DocumentIndex,
-  match: DocumentNodeAnchorResolution,
-): EditorNodeAnchor {
-  if (match.status !== "matched") {
-    return { status: match.status === "ambiguous" ? "ambiguous" : "unmatched" };
-  }
-
-  return {
-    anchor: match.anchor,
-    editorPath: resolveDocumentNodeEditorPath(documentIndex, match.node, match.path),
-    path: match.path,
-    status: "matched",
-  };
-}
 
 export function resolveNodeAnchorForPath(
   previousIndex: DocumentIndex,
@@ -63,16 +24,20 @@ export function resolveNodeAnchorForPath(
   nextIndex: DocumentIndex,
 ): EditorNodeAnchor {
   const anchor = createDocumentNodeAnchor(previousIndex.document, previousPath);
+  const match = anchor
+    ? resolveDocumentNodeAnchors(nextIndex.document, [anchor]).get(documentNodeAnchorKey(anchor))
+    : undefined;
 
-  return anchor
-    ? resolveNodeAnchors(nextIndex, [anchor]).get(documentNodeAnchorKey(anchor))!
-    : { status: "unmatched" };
-}
+  if (match?.status !== "matched") {
+    return match ?? { status: "absent" };
+  }
 
-function resolveDocumentNodeEditorPath(
-  documentIndex: DocumentIndex,
-  node: Block | TableCell,
-  path: string,
-): string | null {
-  return "type" in node ? resolveBlockTextPathBoundary(documentIndex, path, "start") : path;
+  return {
+    editorPath:
+      match.anchor.kind === "block"
+        ? resolveBlockTextPathBoundary(nextIndex, match.path, "start")
+        : match.path,
+    path: match.path,
+    status: "matched",
+  };
 }

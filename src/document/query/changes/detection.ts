@@ -352,10 +352,6 @@ function diffBlockArray(
     nextIndex += 1;
   }
 
-  for (; nextIndex < nextEnd && !shouldStopDiffing(context); nextIndex += 1) {
-    recordAdded(indexedPath(nextPrefix, nextIndex), context);
-  }
-
   if (context.exhaustive && previousIndex < previousEnd) {
     for (; previousIndex < previousEnd; previousIndex += 1) {
       recordDeletion(previousBlocks[previousIndex]!, indexedPath(nextPrefix, nextIndex), context);

@@ -7,7 +7,6 @@ import {
   deleteSelection,
   insertText,
   readEditorEffects,
-  replaceSelection,
   replaceTextRange,
   resolveEditorTextAtPath,
   setSelection,
@@ -35,7 +34,7 @@ describe("Text commands", () => {
         offset: "Paragraph".length,
       },
     });
-    state = replaceSelection(state, "Selected");
+    state = insertText(state, "Selected") ?? state;
 
     expect(toMarkdown(state)).toBe("Selected body.\n");
 
@@ -172,7 +171,7 @@ describe("Text commands", () => {
       state,
       selectionBetween(first.path, "alpha ".length, second.path, "gamma ".length),
     );
-    state = replaceSelection(state, "X");
+    state = insertText(state, "X") ?? state;
 
     expect(toMarkdown(state)).toBe("alpha Xdelta\n");
     expect(indexedTextEntries(state)).toHaveLength(1);
@@ -188,7 +187,7 @@ describe("Text commands", () => {
     }
 
     state = setSelection(state, selectionBetween(first.path, 2, third.path, 3));
-    state = replaceSelection(state, "-");
+    state = insertText(state, "-") ?? state;
 
     expect(toMarkdown(state)).toBe("al-ma\n");
   });
@@ -216,8 +215,8 @@ describe("Text commands", () => {
     },
   );
 
-  test("merges a heading with a paragraph using the start block's type", () => {
-    let state = setup("# Heading\n\nParagraph body\n");
+  test("merges a heading with a paragraph using the start block's type and line", () => {
+    let state = setup("# Heading\n\nParagraph body\nmore\n");
     const [heading, paragraph] = indexedTextEntries(state);
 
     if (!heading || !paragraph) {
@@ -228,9 +227,9 @@ describe("Text commands", () => {
       state,
       selectionBetween(heading.path, "Headin".length, paragraph.path, "Paragraph ".length),
     );
-    state = replaceSelection(state, "/");
+    state = insertText(state, "/") ?? state;
 
-    expect(toMarkdown(state)).toBe("# Headin/body\n");
+    expect(toMarkdown(state)).toBe("# Headin/body<br>more\n");
   });
 
   test("drops a code block between two paragraphs during cross-path replacement", () => {
@@ -244,7 +243,7 @@ describe("Text commands", () => {
     }
 
     state = setSelection(state, selectionBetween(first.path, 2, last.path, 3));
-    state = replaceSelection(state, "!");
+    state = insertText(state, "!") ?? state;
 
     expect(toMarkdown(state)).toBe("al!ma\n");
   });
@@ -261,7 +260,55 @@ describe("Text commands", () => {
     expect(toMarkdown(state)).toBe("```\nabc\n```\n\npha\n");
   });
 
-  test("drops tables entirely when a cross-path selection enters or exits them", () => {
+  // Like Google Docs, a range that only partly covers a table clears the cell
+  // text it covers and keeps the table, and the caret and any typed text land
+  // where the range starts.
+  test.each([
+    [
+      "Backspace within a table",
+      ["one", 1],
+      ["four", 2],
+      "",
+      "alpha\n\n| A | B |\n| --- | --- |\n| o |  |\n|  | ur |\n\nomega\n",
+    ],
+    [
+      "typing within a table",
+      ["one", 1],
+      ["four", 2],
+      "X",
+      "alpha\n\n| A | B |\n| --- | --- |\n| oX |  |\n|  | ur |\n\nomega\n",
+    ],
+    [
+      "Backspace from a cell into the paragraph after",
+      ["three", 2],
+      ["omega", 2],
+      "",
+      "alpha\n\n| A | B |\n| --- | --- |\n| one | two |\n| th |  |\n\nega\n",
+    ],
+    [
+      "typing from the paragraph before into a cell",
+      ["alpha", 2],
+      ["one", 1],
+      "X",
+      "alX\n\n|  |  |\n| --- | --- |\n| ne | two |\n| three | four |\n\nomega\n",
+    ],
+  ] as const)("%s clears only the table text it covers", (_, from, to, text, expected) => {
+    const state = setup(
+      "alpha\n\n| A | B |\n| --- | --- |\n| one | two |\n| three | four |\n\nomega\n",
+    );
+    const start = getPath(state, from[0]).path;
+    const selected = setSelection(
+      state,
+      selectionBetween(start, from[1], getPath(state, to[0]).path, to[1]),
+    );
+    const next = text ? insertText(selected, text)! : deleteBackward(selected)!;
+    const caret = { path: start, offset: from[1] + text.length };
+
+    expect(toMarkdown(next)).toBe(expected);
+    expect(next.selection).toEqual({ anchor: caret, focus: caret });
+  });
+
+  test("drops a table when a cross-path selection spans all of it", () => {
     let state = setup("alpha\n\n| A | B |\n| --- | --- |\n| one | two |\n\nbeta\n");
     const paragraphs = indexedTextEntries(state).filter((path) => path.block.type === "paragraph");
     const [first, second] = paragraphs;
@@ -271,7 +318,7 @@ describe("Text commands", () => {
     }
 
     state = setSelection(state, selectionBetween(first.path, 2, second.path, 2));
-    state = replaceSelection(state, "X");
+    state = insertText(state, "X") ?? state;
 
     expect(toMarkdown(state)).toBe("alXta\n");
   });
@@ -326,7 +373,7 @@ describe("Text commands", () => {
       state,
       selectionBetween(firstListItem.path, "al".length, afterParagraph.path, "af".length),
     );
-    state = replaceSelection(state, "!");
+    state = insertText(state, "!") ?? state;
 
     // The first list item gets trimmed ("al"); later items are dropped. The
     // trimmed list is a container (not text-like), so it doesn't inline-merge
@@ -355,7 +402,7 @@ describe("Text commands", () => {
       state,
       selectionBetween(firstPath.path, 0, lastPath.path, lastPath.text.length),
     );
-    state = replaceSelection(state, "x");
+    state = insertText(state, "x") ?? state;
 
     // Both the start heading and the end paragraph are fully consumed — their
     // types don't leak into the result. The replacement becomes a fresh
@@ -403,7 +450,7 @@ describe("Text commands", () => {
       state,
       selectionBetween(paragraph.path, "alpha".length, heading.path, heading.text.length),
     );
-    state = replaceSelection(state, "X");
+    state = insertText(state, "X") ?? state;
 
     // The trailing heading drops; the partial paragraph absorbs the typed
     // text at its end (start-block-wins since the start still has content).

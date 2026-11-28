@@ -6,8 +6,7 @@
 
 import type { ReactNode, RefObject } from "react";
 import { measureVisualCaret } from "@/editor";
-import { useSprig } from "../../store/react";
-import { renderedLayoutSprig } from "../../store/layout/sprigs";
+import { renderedLayoutSprig, useSprig } from "../../store";
 import { DocumentAnchor } from "./DocumentAnchor";
 import type { DocumentAnchorResolution, DocumentAnchorTarget } from "../leaves/core/shared";
 

@@ -1,28 +1,7 @@
 // Structural path lookup for immutable document snapshots. Paths are
 // snapshot-local coordinates, not durable identity.
 
-import {
-  blockPathCoordinates,
-  getBlockChildren,
-  tableCellPathContextFromPath,
-  type Block,
-  type Document,
-  type TableBlock,
-  type TableCell,
-  type TableRow,
-} from "../model";
-
-export type TableCellPathMatch = {
-  cell: TableCell;
-  cellIndex: number;
-  nextCell: TableCell | null;
-  nextRow: TableRow | null;
-  previousCell: TableCell | null;
-  previousRow: TableRow | null;
-  row: TableRow;
-  rowIndex: number;
-  table: TableBlock;
-};
+import { blockPathCoordinates, getBlockChildren, type Block, type Document } from "../model";
 
 export function resolveBlockByPath(document: Document, path: string): Block | null {
   const coordinates = blockPathCoordinates(path);
@@ -46,47 +25,4 @@ export function resolveBlockByPath(document: Document, path: string): Block | nu
   }
 
   return block;
-}
-
-export function resolveTableCellPathMatch(
-  document: Document,
-  path: string,
-): TableCellPathMatch | null {
-  const cellPath = tableCellPathContextFromPath(path);
-  if (!cellPath) {
-    return null;
-  }
-
-  const table = resolveBlockByPath(document, cellPath.tablePath) as TableBlock | null;
-  if (table?.type !== "table") {
-    return null;
-  }
-
-  const row = table.rows[cellPath.rowIndex];
-  const cell = row?.cells[cellPath.cellIndex];
-  if (!row || !cell) {
-    return null;
-  }
-
-  return createTableCellPathMatch(table, row, cell, cellPath.rowIndex, cellPath.cellIndex);
-}
-
-export function createTableCellPathMatch(
-  table: TableBlock,
-  row: TableRow,
-  cell: TableCell,
-  rowIndex: number,
-  cellIndex: number,
-): TableCellPathMatch {
-  return {
-    cell,
-    cellIndex,
-    nextCell: row.cells[cellIndex + 1] ?? null,
-    nextRow: table.rows[rowIndex + 1] ?? null,
-    previousCell: row.cells[cellIndex - 1] ?? null,
-    previousRow: table.rows[rowIndex - 1] ?? null,
-    row,
-    rowIndex,
-    table,
-  };
 }

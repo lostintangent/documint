@@ -8,7 +8,6 @@ import {
   forEachEditorPathWithText,
   resolveIndexedBlockContainingPath,
   type DocumentIndex,
-  type EditorState,
   type TextDeletedEffect,
   type TextInsertedEffect,
 } from "../state";
@@ -31,13 +30,12 @@ export type TextDecorationRootUpdate = {
 };
 
 export function reconcileTextDecorationIndex(
-  state: EditorState,
+  documentIndex: DocumentIndex,
   previous: TextDecorationIndex,
   updates: readonly TextDecorationRootUpdate[],
 ): TextDecorationIndex | null {
   if (updates.length === 0) return previous.size === 0 ? null : new Map();
 
-  const documentIndex = state.documentIndex;
   const currentPaths = collectEditorPaths(documentIndex);
   const next = new Map([...previous].filter(([path]) => currentPaths.has(path)));
   let changed = next.size !== previous.size;

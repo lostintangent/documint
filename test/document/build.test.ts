@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   createCodeBlock,
-  createHeadingTextBlock,
+  createHeadingBlock,
   createListBlock,
   createListItemBlock,
   createParagraphTextBlock,
@@ -9,7 +9,7 @@ import {
   createTableCell,
   createTableRow,
   createText,
-  rebuildCodeBlock,
+  rebuildSourceBlock,
   rebuildListBlock,
   rebuildTableBlock,
   rebuildTextBlock,
@@ -19,10 +19,7 @@ describe("Document builders", () => {
   describe("text blocks", () => {
     test("creates paragraphs and headings from semantic text input", () => {
       const paragraph = createParagraphTextBlock("Alpha");
-      const heading = createHeadingTextBlock({
-        depth: 2,
-        text: "Beta",
-      });
+      const heading = createHeadingBlock({ children: [createText("Beta")], depth: 2 });
       const emptyParagraph = createParagraphTextBlock("");
 
       expect(paragraph.plainText).toBe("Alpha");
@@ -36,10 +33,7 @@ describe("Document builders", () => {
 
   describe("rebuilders", () => {
     test("rebuild semantic nodes while preserving non-derived fields", () => {
-      const heading = createHeadingTextBlock({
-        depth: 3,
-        text: "Before",
-      });
+      const heading = createHeadingBlock({ children: [createText("Before")], depth: 3 });
       const rebuiltHeading = rebuildTextBlock(heading, [createText("After")]);
       const list = createListBlock({
         items: [
@@ -72,7 +66,7 @@ describe("Document builders", () => {
         meta: "title=demo.ts",
         source: "const before = true;",
       });
-      const rebuiltCode = rebuildCodeBlock(code, "const after = true;");
+      const rebuiltCode = rebuildSourceBlock(code, "const after = true;");
 
       expect(rebuiltHeading.type).toBe("heading");
       if (rebuiltHeading.type !== "heading") {
@@ -87,9 +81,11 @@ describe("Document builders", () => {
       expect(rebuiltList.plainText).toBe("renamed");
       expect(rebuiltTable.align).toEqual(["center"]);
       expect(rebuiltTable.plainText).toBe("two");
-      expect(rebuiltCode.language).toBe("ts");
-      expect(rebuiltCode.meta).toBe("title=demo.ts");
-      expect(rebuiltCode.plainText).toBe("const after = true;");
+      expect(rebuiltCode).toMatchObject({
+        language: "ts",
+        meta: "title=demo.ts",
+        plainText: "const after = true;",
+      });
     });
   });
 });

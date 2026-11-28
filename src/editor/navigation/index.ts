@@ -31,9 +31,7 @@ import { moveCaretVerticallyInTable, resolveVerticalTablePathTarget } from "./ta
 import { resolveWordNavigationTarget } from "./word";
 export {
   isCanvasDirectActivationTarget,
-  resolveEditorHitAtPoint,
   resolveHoverTarget,
-  resolveSelectionPointAt,
   resolveTargetAtOffset,
   resolveWordSelection,
   type EditorHoverTarget,

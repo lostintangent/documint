@@ -15,7 +15,7 @@ import { effect } from "../../../effects";
 import { target } from "../../../selection";
 import type { EditorStateAction } from "../../../types";
 import type { ListItemContext } from "../../context";
-import { sliceInlineChildren } from "../inlines/shared";
+import { sliceInlineChildren } from "../../../reducer/inlines";
 import { isCompatibleListBlock } from "../shared";
 import { insertAt, moveItem, spliceAt } from "./shared";
 

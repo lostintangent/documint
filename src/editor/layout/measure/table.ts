@@ -5,7 +5,6 @@ import { getTableColumnCount, type Block } from "@/document";
 import type { DocumentResources } from "@/editor/resources";
 import type { IndexedBlock } from "../../state";
 import type { DocumentLayoutOptions } from "../lib/options";
-import { mergeLayoutBlockExtent, type LayoutBlockExtent } from "../lib/marker-metrics";
 import type { DocumentLayout, LayoutLine } from "./index";
 import { layoutTextContainerLines, resolveBlockTypography, sumLineHeights } from "./text";
 import { tableCellLayoutTextInput } from "./text-input";
@@ -35,7 +34,6 @@ export function resolveTableRowHeight(lineHeight: number, cellContentHeights: nu
 
 export function layoutTable(
   lines: LayoutLine[],
-  blockExtents: Map<string, LayoutBlockExtent>,
   pathBounds: DocumentLayout["pathBounds"],
   indexedBlock: IndexedBlock,
   cache: LayoutCache,
@@ -80,7 +78,6 @@ export function layoutTable(
     for (const cell of cells) {
       for (const line of cell.lines) {
         lines.push(line);
-        mergeLayoutBlockExtent(blockExtents, blockPath, line.top, line.top + line.height);
       }
 
       pathBounds.set(cell.path, {
@@ -91,7 +88,6 @@ export function layoutTable(
       });
     }
 
-    mergeLayoutBlockExtent(blockExtents, blockPath, y, y + rowHeight);
     y += rowHeight;
   }
 

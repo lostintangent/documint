@@ -22,9 +22,9 @@
 //     root and concatenates the trimmed start, the full middle roots, and
 //     the trimmed end.
 //
-// The trim primitives (`trimBlockToPrefix`, `trimBlockToSuffix`) are shared
-// with the reducer's structural-replace path, so extraction and replacement
-// agree on what "the part of a block before/after this point" means.
+// The trim primitive (`trimBlock`) is shared with the reducer's
+// structural-replace path, so extraction and replacement agree on what "the
+// part of a block before/after this point" means.
 
 import {
   extractPlainTextFromInlineNodes,
@@ -36,13 +36,8 @@ import {
   type Block,
   type Fragment,
 } from "@/document";
-import { editorInlinesToDocumentInlines, replaceEditorInlines } from "../reducer/inlines";
-import {
-  blockContainsTrimTarget,
-  trimBlockToPrefix,
-  trimBlockToSuffix,
-  type LeafTrimTarget,
-} from "./blocks";
+import { sliceInlineChildren } from "../reducer/inlines";
+import { blockContainsTrimTarget, trimBlock, type LeafTrimTarget } from "./blocks";
 import type { DocumentIndex } from "../index/types";
 import { type EditorSelection } from "../selection";
 import { resolveFragmentRange, type FragmentEndpoint } from "./context";
@@ -110,19 +105,20 @@ function narrowToPath(block: Block, target: LeafTrimTarget): Block {
 }
 
 // Source-text leaves (code, raw) slice their text verbatim. Inline leaves
-// drop the trailing portion first so the leading-drop offsets stay anchored
-// to the original path, and the inline-edit primitive keeps marks, links and
-// images intact at the boundaries. The range is never empty, since the
-// selection isn't collapsed.
+// slice their children, keeping marks, links and images intact at the
+// boundaries. The range is never empty, since the selection isn't collapsed.
 function sliceLeaf(start: FragmentEndpoint, end: FragmentEndpoint): Fragment {
-  if (!start.inlines) {
+  const { block } = start.indexedBlock;
+  const children =
+    block.type === "heading" || block.type === "paragraph"
+      ? block.children
+      : start.tableCell?.cell.children;
+
+  if (!children) {
     return { kind: "text", text: start.text.slice(start.offset, end.offset) };
   }
 
-  const beforeEnd = replaceEditorInlines(start.inlines, end.offset, start.text.length, "");
-  const inlines = editorInlinesToDocumentInlines(
-    replaceEditorInlines(beforeEnd, 0, start.offset, ""),
-  );
+  const inlines = sliceInlineChildren(children, start.offset, end.offset);
 
   return isPlainTextInlines(inlines)
     ? { kind: "text", text: extractPlainTextFromInlineNodes(inlines) }
@@ -218,9 +214,9 @@ function trimChildrenToRange(
   endIndex: number,
   end: FragmentEndpoint,
 ): Block[] {
-  const head = trimBlockToSuffix(children[startIndex]!, start);
+  const head = trimBlock(children[startIndex]!, start, "suffix");
   const middle = children.slice(startIndex + 1, endIndex);
-  const tail = trimBlockToPrefix(children[endIndex]!, end);
+  const tail = trimBlock(children[endIndex]!, end, "prefix");
 
   return [head, ...middle, tail].filter((block): block is Block => block !== null);
 }

@@ -66,7 +66,7 @@ export type EditorCommentState = {
 };
 
 // What a commit changed, when its caller knows.
-export type CommentChange = {
+type CommentChange = {
   // A text edit inside one path, in editor offsets.
   edit?: { endOffset: number; insertedText: string; path: string; startOffset: number };
   splice?: Pick<

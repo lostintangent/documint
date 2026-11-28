@@ -3,7 +3,6 @@ import {
   blockPathSiblingIndex,
   parentBlockPath,
   resolveBlockByPath,
-  resolveTableCellPathMatch,
   rootIndexForPath,
   tableCellPathContextFromPath,
 } from "@/document";
@@ -59,42 +58,6 @@ outside
     expect(rootIndexForPath("root.-1")).toBeNull();
     expect(rootIndexForPath("root.nope.children")).toBeNull();
     expect(rootIndexForPath("other.2")).toBeNull();
-  });
-
-  test("resolves table-cell paths with row and cell context", () => {
-    const document = parseDocument(`| A | B | C |
-| - | - | - |
-| one | two | three |
-| four | five | six |
-`);
-    const match = resolveTableCellPathMatch(document, "root.0.rows.1.cells.1");
-    const cell = match?.cell ?? null;
-
-    expect(cell?.plainText).toBe("two");
-    expect(match).toMatchObject({
-      cell,
-      cellIndex: 1,
-      nextCell: { plainText: "three" },
-      nextRow: {
-        cells: [{ plainText: "four" }, { plainText: "five" }, { plainText: "six" }],
-      },
-      previousCell: { plainText: "one" },
-      rowIndex: 1,
-    });
-  });
-
-  test("rejects malformed table-cell paths", () => {
-    const document = parseDocument(`| A | B |
-| - | - |
-| one | two |
-`);
-
-    expect(resolveTableCellPathMatch(document, "root.0.rows.-1.cells.0")).toBeNull();
-    expect(resolveTableCellPathMatch(document, "root.0.rows.1.cells.-1")).toBeNull();
-    expect(resolveTableCellPathMatch(document, "root.0.rows.3.cells.0")).toBeNull();
-    expect(resolveTableCellPathMatch(document, "root.0.rows.1.cells.3")).toBeNull();
-    expect(resolveTableCellPathMatch(document, "root.0.children.0.rows.1.cells.0")).toBeNull();
-    expect(resolveTableCellPathMatch(document, "root.0.rows.1")).toBeNull();
   });
 
   test("derives table-cell context from paths", () => {

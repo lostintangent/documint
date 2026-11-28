@@ -2,13 +2,11 @@ import { anchorKindForBlockType, type AnchorContainer, type AnchorMatch } from "
 import {
   indexedOffsetToPlainTextOffset,
   plainTextOffsetToIndexedOffset,
-  resolveIndexedText,
-  resolveIndexedTextInlines,
-  type DocumentIndex,
-  type EditorSelectionRange,
-  type IndexedText,
   type InlineOffsetAffinity,
-} from "../state";
+} from "../state/index/inlines";
+import { resolveIndexedText, resolveIndexedTextInlines } from "../state/index/query";
+import type { DocumentIndex, IndexedText } from "../state/index/types";
+import type { EditorSelectionRange } from "../state/selection";
 
 type EditorDocumentRange = {
   anchorContainer: AnchorContainer;

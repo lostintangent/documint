@@ -2,7 +2,7 @@
 // resource metadata. Markdown persists references as ordinary links, but
 // parsing upgrades registered protocols before layout and rendering see them.
 
-import { resourceVectorIconSize } from "@/editor/layout/measure/inline-resource";
+import { resourceVectorIconSize } from "@/editor/layout/measure/inline-reference";
 import type { DocumentResourceIcon } from "@/editor/resources";
 import type { ResolvedEditorTheme } from "../theme";
 import type { ResourceSegment } from "../frame/line/text-segments";

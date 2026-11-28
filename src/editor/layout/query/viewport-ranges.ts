@@ -1,6 +1,9 @@
 // Owns visible line, block, and table row range queries over a prepared
 // `DocumentLayout`.
 
+import type { DocumentResourceRegistry } from "@/editor/resources";
+import { resolveInlinesAtPath } from "../../state/index/query";
+import type { DocumentIndex } from "../../state/index/types";
 import { findInterleavedVerticalRange, findVerticalRange } from "../lib/vertical-range";
 import type { DocumentLayout, LayoutBlock, LayoutLine } from "../measure";
 import type { EditorLayoutState } from "../state";
@@ -27,12 +30,14 @@ export function findDocumentLayoutTableRowRange(
   top: number,
   height: number,
 ) {
+  const bounds = (row: TableRows[number]) => layout.pathBounds.get(row[0]!.path);
+
   return findVerticalRange(
     rows,
     top,
     top + height,
-    (_row, rowIndex) => tableRowEdge(layout, rows, rowIndex, "top"),
-    (_row, rowIndex) => tableRowEdge(layout, rows, rowIndex, "bottom"),
+    (row) => bounds(row)?.top ?? -Infinity,
+    (row) => bounds(row)?.bottom ?? -Infinity,
   );
 }
 
@@ -57,27 +62,33 @@ export function someVisibleDocumentLayoutLine(
   return false;
 }
 
-type TableRows = readonly (readonly { path: string }[])[];
-
-// A row without cells has no bounds, so it collapses onto the bottom of the
-// nearest row above it. That keeps row edges in order without giving it extent.
-function tableRowEdge(
-  layout: DocumentLayout,
-  rows: TableRows,
-  rowIndex: number,
-  edge: "bottom" | "top",
-) {
-  for (let index = rowIndex; index >= 0; index -= 1) {
-    const cell = rows[index]![0];
-    const bounds = cell ? layout.pathBounds.get(cell.path) : undefined;
-
-    if (bounds) {
-      return index === rowIndex ? bounds[edge] : bounds.bottom;
-    }
+export function hasActiveResourcesInViewport(
+  documentIndex: DocumentIndex,
+  viewport: EditorLayoutState,
+  registry: DocumentResourceRegistry,
+): boolean {
+  if (registry.active.size === 0 || registry.protocols.size === 0) {
+    return false;
   }
 
-  return -Infinity;
+  return someVisibleDocumentLayoutLine(viewport, (line) => {
+    const inlines = resolveInlinesAtPath(documentIndex, line.path);
+    if (!inlines) {
+      return false;
+    }
+
+    return inlines.some(
+      (inline) =>
+        inline.node.type === "resource" &&
+        inline.end > line.start &&
+        inline.start < line.end &&
+        registry.active.has(inline.node.url) &&
+        registry.protocols.has(inline.node.protocol),
+    );
+  });
 }
+
+type TableRows = readonly (readonly { path: string }[])[];
 
 const blockTop = (block: LayoutBlock) => block.top;
 const blockBottom = (block: LayoutBlock) => block.bottom;

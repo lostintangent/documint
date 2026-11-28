@@ -22,7 +22,7 @@ export type ActiveCompletion = {
   matches: CompletionItem[];
 };
 
-export type CompletionInsertion = {
+type CompletionInsertion = {
   caret: number;
   value: string;
 };

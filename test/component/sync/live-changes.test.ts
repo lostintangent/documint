@@ -162,45 +162,8 @@ describe("unacknowledged document changes", () => {
     expect(next.newChanges).toEqual(next.changes);
   });
 
-  test("retargets existing changes when a later external snapshot has no targetable changes", () => {
-    const initial = setup("Alpha\n\nBeta\n");
-    const beta = indexedTextEntries(initial).find((path) => path.text === "Beta");
-    const next = setup("Intro\n\nAlpha\n\nBeta\n");
-    const shiftedBeta = indexedTextEntries(next).find((path) => path.text === "Beta");
-
-    if (!beta || !shiftedBeta) {
-      throw new Error("Expected beta paths");
-    }
-
-    const active = unacknowledgedChange(
-      changeAt(diff("Alpha\n\nOld\n", "Alpha\n\nBeta\n"), "root.1"),
-    );
-
-    expect(mergeUnacknowledgedDocumentChanges([active], [], next)).toEqual({
-      newChanges: [],
-      changes: [
-        expect.objectContaining({
-          kind: "modified",
-          anchor: expect.objectContaining({
-            kind: "block",
-            path: "root.2",
-          }),
-          changeKey: active.changeKey,
-        }),
-      ],
-    });
-  });
-
   test("retargets active changes when an external insert shifts block paths", () => {
-    const initial = setup("Alpha\n\nBeta\n");
-    const beta = indexedTextEntries(initial).find((path) => path.text === "Beta");
     const next = setup("Intro\n\nAlpha\n\nBeta\n");
-    const shiftedBeta = indexedTextEntries(next).find((path) => path.text === "Beta");
-
-    if (!beta || !shiftedBeta) {
-      throw new Error("Expected beta paths");
-    }
-
     const active = unacknowledgedChange(
       changeAt(diff("Alpha\n\nOld\n", "Alpha\n\nBeta\n"), "root.1"),
     );

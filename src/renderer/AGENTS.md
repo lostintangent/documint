@@ -19,4 +19,4 @@ The renderer subsystem is Documint's Canvas 2D paint backend. It turns prepared 
 - `frame/` owns paint-ready frame construction from editor/layout snapshots, including overscanned viewport rows, block and table chrome, selection/comment ranges, text segments, list markers, and overlay carets.
 - `painters/` owns immediate-mode Canvas 2D drawing for metadata, blocks, text, decorations, selections, comments, shared checkboxes, lists, tables, resources, images, mentions, and carets.
 - `effects/` owns paint-time effect policy, active-effect grouping, color blending, ambient pulse helpers, and the host `DocumintEffects` handlers it composes with the defaults.
-- `theme.ts` owns the host theme contract: the `EditorTheme` hosts pass and the `ResolvedEditorTheme` that paint, CSS variables, and layout metrics read.
+- `theme.ts` owns the host theme contract: the `EditorTheme` hosts pass, the built-in light and dark presets, and `resolveEditorTheme`, which derives the `ResolvedEditorTheme` that paint, CSS variables, and layout metrics read.

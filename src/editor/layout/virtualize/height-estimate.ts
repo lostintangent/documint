@@ -10,11 +10,7 @@
 
 import { isReferenceInlineNode } from "@/document";
 import type { DocumentResources } from "@/editor/resources";
-import {
-  cacheMeasuredContainerHeight,
-  getMeasuredContainerHeight,
-  type LayoutCache,
-} from "../state/cache";
+import { getMeasuredContainerHeight, type LayoutCache } from "../state/cache";
 import { estimateTextHeight } from "./text-estimate";
 import {
   measureTextContainerLines,
@@ -53,19 +49,4 @@ export function estimateContainerHeight(
   }
 
   return estimateTextHeight(container.text, availableWidth, charWidth, typography.lineHeight);
-}
-
-export function cacheMeasuredHeight(
-  cache: LayoutCache,
-  container: LayoutTextInput,
-  availableWidth: number,
-  typography: BlockTypography,
-  resources: DocumentResources,
-  height: number,
-) {
-  cacheMeasuredContainerHeight(
-    cache,
-    resolveTextMeasurementKey(container, availableWidth, typography, resources),
-    height,
-  );
 }

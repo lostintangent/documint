@@ -54,8 +54,7 @@ export function findInterleavedVerticalRange<Item>(
   return { endIndex, startIndex };
 }
 
-// Edges read the item's index too, for items placed by their neighbors.
-type ItemEdge<Item> = (item: Item, index: number) => number;
+type ItemEdge<Item> = (item: Item) => number;
 
 function findFirstIndexEndingAfter<Item>(
   items: readonly Item[],
@@ -68,7 +67,7 @@ function findFirstIndexEndingAfter<Item>(
   while (low < high) {
     const middle = (low + high) >> 1;
 
-    if (bottomOf(items[middle]!, middle) <= y) {
+    if (bottomOf(items[middle]!) <= y) {
       low = middle + 1;
     } else {
       high = middle;
@@ -89,7 +88,7 @@ function findFirstIndexStartingAtOrAfter<Item>(
   while (low < high) {
     const middle = (low + high) >> 1;
 
-    if (topOf(items[middle]!, middle) < y) {
+    if (topOf(items[middle]!) < y) {
       low = middle + 1;
     } else {
       high = middle;

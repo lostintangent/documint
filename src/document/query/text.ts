@@ -4,7 +4,7 @@
 // future content search all share the same semantic text without markdown
 // syntax.
 
-import type { Block, Fragment, Inline, ListItemBlock, TableRow } from "../model/types";
+import type { Block, Fragment, Inline } from "../model/types";
 
 export function extractPlainTextFromInlineNodes(nodes: readonly Inline[]): string {
   return nodes
@@ -27,14 +27,6 @@ export function extractPlainTextFromInlineNodes(nodes: readonly Inline[]): strin
       }
     })
     .join("");
-}
-
-export function extractListPlainText(items: readonly ListItemBlock[]): string {
-  return items.map((item) => item.plainText).join("\n");
-}
-
-export function extractTablePlainText(rows: readonly TableRow[]): string {
-  return rows.map((row) => row.cells.map((cell) => cell.plainText).join(" | ")).join("\n");
 }
 
 // Canonical plain-text projection of a block tree. The result is `.trim()`-ed

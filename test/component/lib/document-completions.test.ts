@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
+  documentCompletionSprig,
   equalDocumentCompletions,
   resolveDocumentCompletionApplication,
   resolveDocumentCompletionContext,
 } from "@/component/completions/document-completions";
 import type { CompletionSource } from "@/component/completions/completions";
+import { createStore } from "@/component/store";
+import { setSelection } from "@/editor/state";
 import { getPath, placeAt, selectIn, setup } from "@test/editor/helpers";
 
 const mentionSource: CompletionSource = {
@@ -70,6 +73,24 @@ describe("resolveDocumentCompletionContext", () => {
     expect(
       resolveDocumentCompletionContext(placeAt(state, path, "end"), [mentionSource]),
     ).toBeNull();
+  });
+});
+
+describe("documentCompletionSprig", () => {
+  test("derives document completion from the active editor selection", () => {
+    const state = setup("Hello @Ja\n");
+    const store = createStore(state.documentIndex.document);
+    const path = getPath(store.editor.getState(), "Hello @Ja");
+    store.editor.command(setSelection, { path: path.path, offset: path.text.length });
+
+    expect(documentCompletionSprig.read(store, [mentionSource])).toEqual({
+      path: path.path,
+      trigger: "@",
+      query: "Ja",
+      triggerStart: 6,
+      caret: 9,
+      matches: [{ label: "Jane", id: "u-jane" }],
+    });
   });
 });
 

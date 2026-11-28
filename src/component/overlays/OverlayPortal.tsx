@@ -7,7 +7,7 @@
 // around the portaled content, so the editor's visual identity travels
 // with the overlay even though it no longer descends from the host element.
 
-import { compileOverlayStyles } from "@macros/overlay-styles" with { type: "macro" };
+import { bundle } from "@macros/bundle" with { type: "macro" };
 import {
   createContext,
   useContext,
@@ -18,7 +18,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-const overlayCss = process.env.NODE_ENV === "test" ? "" : compileOverlayStyles();
+const overlayCss =
+  process.env.NODE_ENV === "test" ? "" : bundle("src/component/overlays/styles.css");
 
 type OverlayPortalContextValue = {
   shadowRoot: ShadowRoot | null;

@@ -11,7 +11,7 @@ import { CompletionLeaf } from "../../CompletionLeaf";
 import { clx } from "../lib/clx";
 import { useLeafInputCompletions } from "./useLeafInputCompletions";
 
-export type LeafInputActions =
+type LeafInputActions =
   | {
       kind: "edit";
       onCancel: () => void;

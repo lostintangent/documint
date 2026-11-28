@@ -150,6 +150,25 @@ export function blockContentKind(block: Block): BlockContentKind {
   }
 }
 
+// Child block list for block containers. Tables return null because their
+// cells are not blocks, so block-tree walks never descend into them.
+export function getBlockChildren(block: Block): Block[] | null {
+  switch (block.type) {
+    case "blockquote":
+    case "listItem":
+      return block.children;
+    case "list":
+      return block.items;
+    default:
+      return null;
+  }
+}
+
+// A ragged table is as wide as its widest row, and always has a column.
+export function getTableColumnCount(table: TableBlock): number {
+  return Math.max(1, ...table.rows.map((row) => row.cells.length));
+}
+
 /* Inline types */
 
 export type Text = InlineNode<

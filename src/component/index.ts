@@ -9,7 +9,7 @@ export {
   type UserMentionEvent,
 } from "./Documint";
 
-export { darkTheme, lightTheme } from "./lib/themes";
+export { darkTheme, lightTheme } from "@/renderer";
 
 export {
   defaultKeybindings,

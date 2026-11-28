@@ -6,7 +6,6 @@
 import {
   findAncestorIndexedBlockByPath,
   resolveBlockTextPathBoundary,
-  type IndexedInline,
   type IndexedListItem,
   type EditorState,
 } from "../../state";
@@ -20,16 +19,8 @@ import {
   UNORDERED_LIST_MARKER_SIZE,
 } from "../lib/marker-metrics";
 import type { DocumentLayoutOptions } from "../lib/options";
-import type { EditorLayoutState } from "../state";
-import type { DocumentLayout, LayoutInlineReference, LayoutLine } from "../measure";
+import type { DocumentLayout, LayoutInlineReference, LayoutLine, LayoutRect } from "../measure";
 import { findDocumentLayoutLineForPathOffset, measureCanvasLineOffsetLeft } from "./line-lookup";
-
-export type InlineBounds = {
-  height: number;
-  left: number;
-  top: number;
-  width: number;
-};
 
 // Markers anchor on the item's own left edge, not its first line, so an item
 // that starts with code, a quote, or a table keeps its marker in the gutter.
@@ -96,17 +87,12 @@ export function resolveListMarkerTarget(
 }
 
 export function measureInlineImageBounds(
-  state: EditorState,
-  viewport: EditorLayoutState,
-  run: IndexedInline,
-): InlineBounds | null {
-  const line = findDocumentLayoutLineForPathOffset(
-    viewport.layout,
-    state.selection.anchor.path,
-    run.start,
-  );
+  layout: DocumentLayout,
+  target: { path: string; offset: number },
+): LayoutRect | null {
+  const line = findDocumentLayoutLineForPathOffset(layout, target.path, target.offset);
   const reference = line?.inlineReferences?.find(
-    (candidate) => candidate.kind === "image" && candidate.start === run.start,
+    (candidate) => candidate.kind === "image" && candidate.start === target.offset,
   );
 
   return line && reference?.kind === "image" ? resolveInlineImageBounds(line, reference) : null;
@@ -115,7 +101,7 @@ export function measureInlineImageBounds(
 export function resolveInlineImageBounds(
   line: LayoutLine,
   reference: Extract<LayoutInlineReference, { kind: "image" }>,
-): InlineBounds {
+): LayoutRect {
   return {
     height: reference.height,
     left: measureCanvasLineOffsetLeft(line, reference.start - line.start) + line.contentInset,

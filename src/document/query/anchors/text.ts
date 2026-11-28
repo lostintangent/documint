@@ -8,9 +8,8 @@
  * parses, and reformats.
  *
  * This module owns the primitives those consumers share:
- *   - Vocabulary: text anchors plus thin indirect anchors such as comment
- *     thread anchors, and the container/match types used by the text-anchor
- *     algebra.
+ *   - Vocabulary: text anchors and the container/match types used by the
+ *     text-anchor algebra. Indirect anchors live in their owning domains.
  *   - Discovery: enumerate the text containers an anchor can attach to.
  *   - Construction: capture a content-addressable anchor and quote around a range.
  *   - Search: enumerate substring matches and prefix/suffix ranges.

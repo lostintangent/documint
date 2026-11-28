@@ -1,6 +1,22 @@
 /**
- * Owns markdown-specific extraction of the trailing comment directive,
- * including the JSON array envelope that wraps persisted comment threads.
+ * Owns the trailing comment directive that persists comment threads in
+ * markdown files, in both directions. The wire format is:
+ *
+ * ```
+ * :::documint-comments
+ * [
+ *   { "anchor": {...}, "comments": [...], "quote": "...", "resolvedAt": "..." }
+ * ]
+ * :::
+ * ```
+ *
+ * The body is a JSON array of `CommentThread`-shaped objects (see
+ * `src/document/comments`). Runtime-only fields (`id`) are stripped on emit
+ * and re-derived on parse from the thread's anchor + first-comment timestamp,
+ * so persisted markdown stays stable across sessions. An anchor whose quote
+ * and context appear more than once saves an `occurrence` (1-based) naming
+ * which copy it sits on, and the parser drops one that isn't a positive
+ * integer.
  */
 
 import {
@@ -9,7 +25,9 @@ import {
   type CommentThread,
   type DirectiveBlock,
 } from "@/document";
-import { commentDirectiveName } from "../shared";
+import { renderDirective } from "./shared";
+
+const commentDirectiveName = "documint-comments";
 
 export function extractCommentDirective(blocks: Block[]) {
   // Only the trailing comment directive is parsed as comments; comment
@@ -24,6 +42,14 @@ export function extractCommentDirective(blocks: Block[]) {
     blocks: contentBlocks,
     comments: trailingCommentBlock ? parseCommentThreads(trailingCommentBlock.body) : [],
   };
+}
+
+export function serializeCommentAppendix(comments: readonly CommentThread[]) {
+  return renderDirective({
+    attributes: "",
+    body: JSON.stringify(comments.map(serializeCommentThread), null, 2),
+    name: commentDirectiveName,
+  });
 }
 
 // Soft-fails to an empty array on any malformed input — invalid JSON, a
@@ -49,4 +75,8 @@ function parseCommentThreads(body: string): CommentThread[] {
 
 function isCommentDirectiveBlock(block: Block): block is DirectiveBlock {
   return block.type === "directive" && block.name === commentDirectiveName;
+}
+
+function serializeCommentThread({ id: _id, ...thread }: CommentThread) {
+  return thread;
 }

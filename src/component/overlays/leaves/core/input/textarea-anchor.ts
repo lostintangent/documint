@@ -38,7 +38,7 @@ const MIRRORED_PROPERTIES = [
   "tab-size",
 ];
 
-export type TextareaAnchor = {
+type TextareaAnchor = {
   /** Text line height at the anchor row. */
   anchorHeight: number;
   /** Anchor x in document coordinates, aligned to the character's left edge. */

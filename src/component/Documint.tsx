@@ -2,16 +2,8 @@
  * Public React host for the canvas editor. The component owns content-format
  * bridging, DOM lifecycle, viewport coordination, and hidden-input plumbing.
  */
-import { compileEditorStyles } from "@macros/editor-styles" with { type: "macro" };
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type HTMLAttributes,
-} from "react";
+import { bundle } from "@macros/bundle" with { type: "macro" };
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   extractPlainTextFromFragment,
   isResolvedCommentThread,
@@ -100,35 +92,22 @@ import { useDecorations } from "./decorations/useDecorations";
 import { builtinGrammars } from "./decorations/grammars";
 import { useDocumentSync, useDocumentView, type DocumentView, type UserMentionEvent } from "./sync";
 import {
+  activeBlockPathSprig,
   activeCommentIndexSprig,
   commentRangesSprig,
   createStore,
+  documentIndexSprig,
   DocumintStoreProvider,
-  editorStateSprig,
   normalizedSelectionSprig,
-  selectionContextSprig,
   type EditorStateTransition,
   useDocumintStore,
   useEditorCommand,
   useSprig,
 } from "./store";
 
-const editorCss = process.env.NODE_ENV === "test" ? "" : compileEditorStyles();
+const editorCss = process.env.NODE_ENV === "test" ? "" : bundle("src/component/styles.css");
 export type { ActiveResourceSet, ResourceProtocolRecord } from "./hooks/useResources";
 export type { UserMentionEvent } from "./sync";
-
-export type ResizeHandle = {
-  end: {
-    left: number;
-    props: HTMLAttributes<HTMLDivElement>;
-    top: number;
-  };
-  start: {
-    left: number;
-    props: HTMLAttributes<HTMLDivElement>;
-    top: number;
-  };
-};
 
 export type DocumintProps = {
   content: string;
@@ -263,7 +242,7 @@ function DocumintHost({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const [metadataExpanded, setMetadataExpanded] = useState(false);
   const store = useDocumintStore();
-  const editorState = useSprig(editorStateSprig);
+  const documentIndex = useSprig(documentIndexSprig);
 
   const { theme: resolvedTheme, themeStyles } = useTheme(theme);
   const { canMutateComments, readOnly, showActiveBlockHighlight, showReviewChrome } = documentView;
@@ -300,7 +279,7 @@ function DocumintHost({
     theme: resolvedTheme,
   });
 
-  const selectionContext = useSprig(selectionContextSprig);
+  const activeBlockPath = useSprig(activeBlockPathSprig);
   const commentRanges = useSprig(commentRangesSprig);
   const normalizedSel = useSprig(normalizedSelectionSprig);
 
@@ -320,7 +299,7 @@ function DocumintHost({
   } = useDocumentSync({
     content,
     documentView,
-    editorDocument: editorState.documentIndex.document,
+    editorDocument: documentIndex.document,
     markdownOptions,
     onContentChanged,
     onUserMentioned,
@@ -480,9 +459,10 @@ function DocumintHost({
   // The render scheduler calls `commitLayout()` first on a full render, which
   // resolves the latest layout (recomputing if invalidated), commits it as the
   // rendered frame, and fires reactive subscribers. The layout cost is paid
-  // there, not on the lighter paint paths. Both painters read the latest layout
-  // via `layout.peekLatest()` without recomputing. If nothing's latest (just
-  // invalidated), they skip and wait for a full render.
+  // there, not on the lighter paint paths. Both painters pair the latest layout
+  // from `layout.peekLatest()` with the live editor state it was built from,
+  // without recomputing. If nothing's latest (just invalidated), they skip and
+  // wait for a full render.
 
   const renderContent = useEffectEvent((rendererEffects: readonly RendererEffect[]) => {
     const layoutState = layout.peekLatest();
@@ -499,11 +479,10 @@ function DocumintHost({
     const { context, devicePixelRatio, height, width } = preparedLayer;
 
     const now = performance.now();
+    const editorState = store.editor.getState();
 
     const frame = createDocumentFrame(editorState, layoutState, {
-      activeBlockPath: showActiveBlockHighlight
-        ? (selectionContext.block?.blockPath ?? null)
-        : null,
+      activeBlockPath: showActiveBlockHighlight ? activeBlockPath : null,
       activePath: editorState.selection.focus.path,
       activeThreadIndex: hoveredCommentThreadIndex ?? activeCommentIndex,
       ambientTime: idle.resolveAnimationTime(now),
@@ -547,7 +526,7 @@ function DocumintHost({
 
     const { context, devicePixelRatio, height, width } = preparedLayer;
 
-    const frame = createOverlayFrame(editorState, layoutState, {
+    const frame = createOverlayFrame(store.editor.getState(), layoutState, {
       devicePixelRatio,
       height,
       normalizedSelection: normalizedSel,
@@ -578,7 +557,11 @@ function DocumintHost({
         }
 
         return (
-          hasActiveResourcesInViewport(editorState, layoutState, resourceRegistry) ||
+          hasActiveResourcesInViewport(
+            store.editor.getState().documentIndex,
+            layoutState,
+            resourceRegistry,
+          ) ||
           hasAnimatedDecorationsInViewport(layoutState, textDecorations) ||
           hasActiveCommentHighlightsInViewport(layoutState, commentRanges, commentPresence)
         );
@@ -711,7 +694,7 @@ function DocumintHost({
     layout.invalidate();
     scheduleFullRender();
   }, [
-    editorState.documentIndex,
+    documentIndex,
     layout,
     renderResources.images,
     metadataExpanded,
@@ -740,8 +723,8 @@ function DocumintHost({
     normalizedSel.end.path,
     normalizedSel.start.offset,
     normalizedSel.start.path,
+    activeBlockPath,
     scheduleFullPaint,
-    selectionContext.block?.blockPath,
   ]);
 
   // Decoration, comment-highlight, and active-resource changes — content layer
@@ -833,7 +816,6 @@ function DocumintHost({
           <AnnotationLeaf
             canMutateComments={canMutateComments}
             formatting={activeDocumentLeaf.formatting}
-            link={null}
             markdownOptions={markdownOptions}
             mode="create"
             completionSources={completionSources}

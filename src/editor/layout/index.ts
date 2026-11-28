@@ -5,7 +5,7 @@
 export type { DocumentLayout, LayoutRect, PathBounds } from "./measure";
 export type { MetadataLayout } from "./measure/metadata";
 export type { EditorLayoutState } from "./state";
-export type { CaretTarget, InlineBounds } from "./query";
+export type { CaretTarget } from "./query";
 
 export {
   // Resolve lines within the prepared layout.
@@ -14,6 +14,7 @@ export {
   findDocumentLayoutBlockRange as findVisibleBlockRange,
   findDocumentLayoutLineRange as findVisibleLineRange,
   findDocumentLayoutTableRowRange as findVisibleTableRowRange,
+  hasActiveResourcesInViewport,
   someVisibleDocumentLayoutLine,
 
   // Resolve point and caret geometry.

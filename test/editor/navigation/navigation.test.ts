@@ -11,10 +11,10 @@ import {
 import {
   createEditorLayoutState,
   createLayoutCache,
-  resolveSelectionPointAt,
   type EditorLayoutState,
   type EditorState,
 } from "@/editor";
+import { resolveSelectionPointAt } from "@/editor/navigation/hit";
 import { metadataValuePath, readEditorEffects, setSelection } from "@/editor/state";
 import { getPath, indexedTextEntries, placeAt, setup } from "../helpers";
 

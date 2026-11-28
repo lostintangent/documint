@@ -18,25 +18,6 @@ const TASK_CHECKBOX_TEXT_GAP = 8;
 export const UNORDERED_LIST_MARKER_GUTTER_INSET = 2;
 export const UNORDERED_LIST_MARKER_SIZE = 6;
 
-export type LayoutBlockExtent = {
-  bottom: number;
-  top: number;
-};
-
-export function mergeLayoutBlockExtent(
-  blockExtents: Map<string, LayoutBlockExtent>,
-  blockPath: string,
-  top: number,
-  bottom: number,
-) {
-  const current = blockExtents.get(blockPath);
-
-  blockExtents.set(blockPath, {
-    bottom: current ? Math.max(current.bottom, bottom) : bottom,
-    top: current ? Math.min(current.top, top) : top,
-  });
-}
-
 // List item content is rendered shifted right by the marker inset (bullet
 // or task checkbox) so the marker can sit in the gutter to its left.
 // Subtract this from `availableWidth` so wrap measurement matches the

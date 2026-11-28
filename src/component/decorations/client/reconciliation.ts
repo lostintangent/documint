@@ -5,7 +5,7 @@
 import type { Document } from "@/document";
 import {
   reconcileTextDecorationIndex,
-  type EditorState,
+  type DocumentIndex,
   type TextDecorationIndex,
   type TextDecorationRootUpdate,
 } from "@/editor";
@@ -24,13 +24,13 @@ export function resolveDecorationRootSnapshots(
 }
 
 export function reconcileDecorationRootResults(
-  state: EditorState,
+  documentIndex: DocumentIndex,
   previous: TextDecorationIndex,
   roots: readonly DecorationRootResult[],
 ): TextDecorationIndex | null {
   // Blocks are immutable, so a result still applies exactly when its snapshot
   // block is the current root at that index.
-  const blocks = state.documentIndex.document.blocks;
+  const blocks = documentIndex.document.blocks;
   const updates = roots.flatMap<TextDecorationRootUpdate>((root) =>
     blocks[root.rootIndex] === root.block
       ? [{ ranges: root.ranges, rootIndex: root.rootIndex }]
@@ -41,5 +41,5 @@ export function reconcileDecorationRootResults(
     return null;
   }
 
-  return reconcileTextDecorationIndex(state, previous, updates);
+  return reconcileTextDecorationIndex(documentIndex, previous, updates);
 }

@@ -3,7 +3,6 @@ import type {
   EditorCommentState,
   EditorSelectionPoint,
   NormalizedEditorSelection,
-  SelectionContext,
 } from "@/editor";
 
 export type Equality<T> = (a: T, b: T) => boolean;
@@ -126,32 +125,8 @@ export function equalNormalizedSelections(
   );
 }
 
-export function equalSelectionContexts(a: SelectionContext, b: SelectionContext) {
-  return equalSelectionBlockContexts(a.block, b.block) && equalSelectionSpans(a.span, b.span);
-}
-
 export function equalCommentStates(a: EditorCommentState, b: EditorCommentState) {
   return equalArraysByIdentity(a.threads, b.threads) && equalCommentRanges(a.ranges, b.ranges);
-}
-
-const equalSelectionBlockContexts = equalNullableBy<NonNullable<SelectionContext["block"]>>(
-  (block) => [block.blockPath, block.depth, block.nodeType, block.text],
-);
-
-function equalSelectionSpans(a: SelectionContext["span"], b: SelectionContext["span"]) {
-  if (a === b) return true;
-  if (a.kind !== b.kind) return false;
-
-  switch (a.kind) {
-    case "link":
-      return b.kind === "link" && a.url === b.url;
-    case "marks":
-      return b.kind === "marks" && equalArraysByIdentity(a.marks, b.marks);
-    case "none":
-      return true;
-  }
-
-  return false;
 }
 
 const equalCommentRange = equalBy<EditorCommentRange>((range) => [

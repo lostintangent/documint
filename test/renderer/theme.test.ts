@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { darkTheme, lightTheme, resolveEditorTheme } from "@/component/lib/themes";
+import { darkTheme, lightTheme, resolveEditorTheme } from "@/renderer";
 
 test("preserves explicit overrides over derived defaults", () => {
   const theme = resolveEditorTheme({

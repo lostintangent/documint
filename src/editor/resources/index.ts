@@ -1,8 +1,5 @@
 import type { Resource } from "@/document";
 import { resolveResourceProtocol } from "@/document";
-import { someVisibleDocumentLayoutLine } from "../layout/query";
-import type { EditorLayoutState } from "../layout/state";
-import { resolveInlinesAtPath, type EditorState, type IndexedInline } from "../state";
 
 // Loaded images and host resource protocols. The component host loads them,
 // layout measures with them, and paint draws them.
@@ -47,7 +44,7 @@ export type DocumentResourceRegistry = {
   protocols: ReadonlyMap<string, DocumentResourceProtocol>;
 };
 
-export type ResolvedResource = {
+type ResolvedResource = {
   icon: DocumentResourceIcon | null;
   isActive: boolean;
   label: string;
@@ -88,17 +85,6 @@ export function createResourceReference(
   return protocol && registry.protocols.has(protocol) ? { protocol, url } : null;
 }
 
-export function resolveInlineResource(
-  inline: IndexedInline,
-  registry: DocumentResourceRegistry,
-): ResolvedResource | null {
-  if (inline.node.type !== "resource") {
-    return null;
-  }
-
-  return resolveResource(inline.node, registry);
-}
-
 export function resolveResource(
   resource: Resource,
   registry: DocumentResourceRegistry,
@@ -118,30 +104,4 @@ export function resolveResource(
     label,
     url: resource.url,
   };
-}
-
-export function hasActiveResourcesInViewport(
-  state: EditorState,
-  viewport: EditorLayoutState,
-  registry: DocumentResourceRegistry,
-): boolean {
-  if (registry.active.size === 0 || registry.protocols.size === 0) {
-    return false;
-  }
-
-  return someVisibleDocumentLayoutLine(viewport, (line) => {
-    const inlines = resolveInlinesAtPath(state.documentIndex, line.path);
-    if (!inlines) {
-      return false;
-    }
-
-    return inlines.some(
-      (inline) =>
-        inline.node.type === "resource" &&
-        inline.end > line.start &&
-        inline.start < line.end &&
-        registry.active.has(inline.node.url) &&
-        registry.protocols.has(inline.node.protocol),
-    );
-  });
 }

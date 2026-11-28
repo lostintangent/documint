@@ -6,17 +6,15 @@ import type { DocumentLayout } from "@/editor/layout";
 import type { DocumentFrameLine } from "@/renderer/frame";
 import type { TextRunSegment } from "@/renderer/frame/line/text-segments";
 import type { DocumentResources } from "@/editor/resources";
+import { resolveCenteredTextBaseline, resolveFontMetrics } from "@/editor/text/measure";
 import type { ResolvedEditorTheme } from "../../theme";
 import { paintImageSegment } from "../image";
 import { paintMentionSegment } from "../mention";
 import { paintResourceSegment } from "../resource";
-import {
-  paintTextBackground,
-  resolveStrikethroughTop,
-  resolveUnderlineTop,
-  textDecorationMinimumWidth,
-  textDecorationThickness,
-} from "./glyphs";
+import { paintTextBackground } from "./glyphs";
+
+const textDecorationMinimumWidth = 2;
+const textDecorationThickness = 1.25;
 
 export function paintLineText(
   lineFrame: DocumentFrameLine,
@@ -84,4 +82,20 @@ function paintTextRunSegment(
     const top = resolveUnderlineTop(segment.baseline, line.height, context.font);
     context.fillRect(segment.left, top, ruleWidth, textDecorationThickness);
   }
+}
+
+function resolveStrikethroughTop(textBaseline: number, lineHeight: number, font: string) {
+  const { ascent } = resolveFontMetrics(font);
+  const lineTop = textBaseline - resolveCenteredTextBaseline(lineHeight, font);
+
+  return Math.max(lineTop + 2, textBaseline - Math.round(ascent * 0.32));
+}
+
+function resolveUnderlineTop(textBaseline: number, lineHeight: number, font: string) {
+  const { descent } = resolveFontMetrics(font);
+  const descentInset = Math.max(1, Math.round(Math.max(2, descent) * 0.35));
+  const glyphBottom = textBaseline + descent - descentInset;
+  const lineTop = textBaseline - resolveCenteredTextBaseline(lineHeight, font);
+
+  return Math.min(lineTop + lineHeight - 4, glyphBottom);
 }

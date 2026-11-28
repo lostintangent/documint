@@ -10,7 +10,7 @@ import {
 } from "../effects";
 import type { LayoutRect } from "@/editor/layout";
 import type { DocumentFrameLine } from "../frame";
-import type { ListMarkerFrame } from "../frame/chrome/list-markers";
+import type { ListMarkerFrame } from "../frame/line/list-markers";
 import type { ResolvedEditorTheme } from "../theme";
 import { paintCheckbox } from "./checkbox";
 

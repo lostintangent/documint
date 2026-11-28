@@ -2,7 +2,7 @@
 // local line, path, and block geometry without doing viewport virtualization
 // or whole-document height estimation.
 import { emptyDocumentResources, type DocumentResources } from "@/editor/resources";
-import { isContainerBlock, type DocumentIndex, type IndexedBlock } from "../../state";
+import type { DocumentIndex, IndexedBlock } from "../../state";
 import { createLayoutCache, type LayoutCache } from "../state/cache";
 import { walkLayoutBlocks } from "../lib/block-walk";
 import { resolveBlockPaddingY } from "../lib/code-block";
@@ -16,7 +16,6 @@ import {
   type DocumentLayoutOptions,
   type PartialDocumentLayoutOptions,
 } from "../lib/options";
-import { mergeLayoutBlockExtent, type LayoutBlockExtent } from "../lib/marker-metrics";
 import { layoutTable } from "./table";
 import { measureMetadataPrefix, type MetadataLayout } from "./metadata";
 import {
@@ -29,7 +28,6 @@ import type { LayoutInlineReference } from "./inline-reference";
 import { resolveBlockLayoutTextInput } from "./text-input";
 
 export type { DocumentLayoutOptions } from "../lib/options";
-export type { LayoutBlockExtent } from "../lib/marker-metrics";
 
 export type { LayoutInlineReference } from "./inline-reference";
 export type { LineBoundary } from "./text";
@@ -119,7 +117,6 @@ export function measureBodyLayoutSlice(
   const resolvedOptions = resolveDocumentLayoutOptions(options);
   const lines: LayoutLine[] = [];
   const pathBounds = new Map<string, PathBounds>();
-  const blockExtents = new Map<string, LayoutBlockExtent>();
   const boundedBlockStartIndex = clampBlockIndex(documentIndex, blockStartIndex);
   const boundedBlockEndIndex = clampBlockIndex(documentIndex, blockEndIndex);
   const layoutBlocks = resolveLayoutBlockScope(
@@ -133,92 +130,76 @@ export function measureBodyLayoutSlice(
   // tables lay out their indexed cells in one pass; inert leaves reserve a
   // fixed-height extent without emitting any line. Container blocks
   // (blockquote, list, listItem) contribute no layout themselves — their leaf
-  // descendants do — so we skip them here.
+  // descendants do — so the walk skips them.
+  //
+  // `blocks` is the per-leaf-block bounding-box index used by the hit-test gap
+  // fallback and by the inert-block paint dispatch, in document (and so `top`)
+  // order to support binary-search visibility scoping in the paint pass. Every
+  // branch lays out contiguously from its starting `y` to its returned `y`.
+  const blocks: LayoutBlock[] = [];
   const seedY = startY ?? resolvedOptions.paddingY;
   let y = seedY;
-  for (const {
-    gapBefore,
-    indexedBlock,
-    isInert,
-    previousLaidOutBlock,
-    previousLaidOutBlockIsInert,
-  } of walkLayoutBlocks(documentIndex, {
+  // The previous laid-out block when it owns the gap below it.
+  let gapOwner: LayoutBlock | null = null;
+  for (const { gapBefore, indexedBlock, isInert } of walkLayoutBlocks(documentIndex, {
     blockGap: resolvedOptions.blockGap,
     layoutBlocks,
   })) {
     const block = indexedBlock.block;
+    const top = y + gapBefore;
 
-    // Apply the inter-block gap before laying out (except for the first).
-    if (previousLaidOutBlock !== null) {
-      y += gapBefore;
-      // Extend the previous block's extent to include the trailing gap so
-      // that clicks in heading padding/rules still resolve to that block.
-      // Inert leaves are exempt — their bounds should reflect only their
-      // own geometry slot so paint can center chrome (e.g. the divider's
-      // rule) symmetrically. Clicks in the gap below an inert leaf fall
-      // through to the next block rather than snapping back.
-      if (!previousLaidOutBlockIsInert) {
-        const previousExtent = blockExtents.get(previousLaidOutBlock.path);
-        if (previousExtent) {
-          previousExtent.bottom = Math.max(previousExtent.bottom, y);
-        }
-      }
+    // Extend the previous block over the gap so that clicks in heading
+    // padding/rules still resolve to that block. Inert leaves are exempt —
+    // their bounds reflect only their own geometry slot so paint can center
+    // chrome (e.g. the divider's rule) symmetrically, and clicks in the gap
+    // below them fall through to the next block.
+    if (gapOwner) {
+      gapOwner.bottom = top;
     }
 
     if (isInert) {
-      // Inert leaves (dividers, etc.) reserve a fixed-height slot without
-      // emitting lines; chrome is painted off `layout.blocks`.
-      const bottom = y + resolvedOptions.lineHeight;
-      blockExtents.set(indexedBlock.path, { top: y, bottom });
-      y = bottom;
+      y = top + resolvedOptions.lineHeight;
     } else if (block.type === "table") {
       y = layoutTable(
         lines,
-        blockExtents,
         pathBounds,
         indexedBlock,
         cache,
         resolveBlockSurfaceLeft(documentIndex, indexedBlock, resolvedOptions),
-        y,
+        top,
         resolvedOptions,
         resolvedResources,
       );
     } else {
       const input = resolveBlockLayoutTextInput(indexedBlock);
-      if (input) {
-        y = layoutSingleContainer(
-          lines,
-          blockExtents,
-          pathBounds,
-          input,
-          cache,
-          indexedBlock,
-          resolveBlockContentMetrics(documentIndex, indexedBlock, resolvedOptions),
-          y,
-          resolvedOptions,
-          resolvedResources,
-        );
-      }
+      y = input
+        ? layoutSingleContainer(
+            lines,
+            pathBounds,
+            input,
+            cache,
+            indexedBlock,
+            resolveBlockContentMetrics(documentIndex, indexedBlock, resolvedOptions),
+            top,
+            resolvedOptions,
+            resolvedResources,
+          )
+        : top;
     }
-  }
 
-  // `layout.blocks` is the per-leaf-block bounding-box index used by the
-  // hit-test gap fallback and by the inert-block paint dispatch. Container
-  // blocks (blockquote, list, listItem) are excluded — they have no own
-  // geometry; their leaf descendants do. Sorted by `top` to support
-  // binary-search visibility scoping in the paint pass.
-  const blocks: LayoutBlock[] = [];
-  for (const entry of layoutBlocks) {
-    if (isContainerBlock(entry)) continue;
-    const extent = blockExtents.get(entry.path);
-    if (!extent) continue;
-    blocks.push({
-      bottom: extent.bottom,
-      blockPath: entry.path,
-      depth: entry.depth,
-      top: extent.top,
-      type: entry.block.type,
-    });
+    // Only a table without rows lays out nothing, and it gets no entry.
+    gapOwner = null;
+    if (y > top || isInert) {
+      const layoutBlock = {
+        bottom: y,
+        blockPath: indexedBlock.path,
+        depth: indexedBlock.depth,
+        top,
+        type: block.type,
+      };
+      blocks.push(layoutBlock);
+      if (!isInert) gapOwner = layoutBlock;
+    }
   }
 
   return {
@@ -303,7 +284,6 @@ function clampBlockIndex(documentIndex: DocumentIndex, index: number) {
 
 function layoutSingleContainer(
   lines: LayoutLine[],
-  blockExtents: Map<string, LayoutBlockExtent>,
   pathBounds: DocumentLayout["pathBounds"],
   container: LayoutTextInput,
   cache: LayoutCache,
@@ -333,19 +313,8 @@ function layoutSingleContainer(
 
   for (const line of containerLines) {
     lines.push(line);
-    mergeLayoutBlockExtent(blockExtents, blockPath, line.top, line.top + line.height);
     updatePathBoundsFromLine(pathBounds, line);
     y += line.height;
-  }
-
-  if (blockPaddingY > 0) {
-    const current = blockExtents.get(blockPath);
-    if (current) {
-      blockExtents.set(blockPath, {
-        bottom: current.bottom + blockPaddingY,
-        top: current.top - blockPaddingY,
-      });
-    }
   }
 
   return y + blockPaddingY;

@@ -4,12 +4,11 @@ export {
   getCommentState,
   hasActiveCommentHighlightsInViewport,
   resolveActiveCommentIndex,
-  type CommentChange,
   type EditorCommentRange,
   type EditorCommentState,
 } from "./comments";
 
-export { resolveNodeAnchors, resolveNodeAnchorForPath, type EditorNodeAnchor } from "./nodes";
+export { resolveNodeAnchorForPath, type EditorNodeAnchor } from "./nodes";
 
 export {
   createSelectionAnchor,

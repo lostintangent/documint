@@ -1,4 +1,4 @@
-import { bundleDecorationWorker } from "@macros/decoration-worker" with { type: "macro" };
+import { bundle } from "@macros/bundle" with { type: "macro" };
 import type {
   DecorationRootResult,
   DecorationRootSnapshot,
@@ -7,7 +7,8 @@ import type {
   DocumintDecoration,
 } from "../shared";
 
-const workerSource = process.env.NODE_ENV === "test" ? "" : bundleDecorationWorker();
+const workerSource =
+  process.env.NODE_ENV === "test" ? "" : bundle("src/component/decorations/worker/index.ts");
 const decorationJobTimeoutMs = 2000;
 
 type DecorationWorkerHandle = {

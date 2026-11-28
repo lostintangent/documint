@@ -17,8 +17,12 @@ import {
   type ListItemBlock,
 } from "@/document";
 import { blockquoteMarker, containerDirectiveClosingMarker, lineFeed } from "../shared";
-import type { MarkdownParseContext } from "./context";
-import { currentLine, isBlankLine, type MarkdownLineCursor } from "./index";
+import {
+  currentLine,
+  isBlankLine,
+  type MarkdownLineCursor,
+  type MarkdownParseContext,
+} from "./context";
 import { parseInlines } from "./inlines";
 import { readLinkReferenceDefinitions } from "./references";
 import { looksLikeTableRow, readAlignmentRow, readTable } from "./tables";
@@ -323,18 +327,15 @@ function readList(cursor: MarkdownLineCursor, context: MarkdownParseContext) {
   const firstMarker = readListMarker(currentLine(cursor))!;
   const items: ListItemBlock[] = [];
   let compact = true;
+  let marker: typeof firstMarker | null = firstMarker;
 
-  while (cursor.index < cursor.lines.length) {
-    const line = currentLine(cursor);
-    const marker = readListMarker(line);
-
-    if (!marker || marker.ordered !== firstMarker.ordered) {
-      break;
-    }
-
+  while (marker?.ordered === firstMarker.ordered) {
     cursor.index += 1;
     const itemLines = [marker.content];
     let itemCompact = true;
+    // The line that ends an item may open the next one, so its marker carries
+    // over rather than being read twice.
+    let nextMarker: typeof firstMarker | null = null;
 
     while (cursor.index < cursor.lines.length) {
       const candidate = currentLine(cursor);
@@ -353,7 +354,9 @@ function readList(cursor: MarkdownLineCursor, context: MarkdownParseContext) {
           continue;
         }
 
-        if (readListMarker(nextLine)?.ordered === firstMarker.ordered) {
+        nextMarker = readListMarker(nextLine);
+
+        if (nextMarker?.ordered === firstMarker.ordered) {
           compact = false;
           cursor.index = nextIndex;
         }
@@ -364,7 +367,9 @@ function readList(cursor: MarkdownLineCursor, context: MarkdownParseContext) {
       // Under-indented lines, including a sibling marker, end the item and
       // yield to the outer loop, unless they lazily continue its paragraph.
       if (countIndent(candidate) < marker.contentIndent) {
-        if (!readLazyLines(cursor, itemLines, marker.contentIndent, context)) {
+        nextMarker = readListMarker(candidate);
+
+        if (nextMarker || !readLazyLines(cursor, itemLines, marker.contentIndent, context)) {
           break;
         }
 
@@ -384,6 +389,7 @@ function readList(cursor: MarkdownLineCursor, context: MarkdownParseContext) {
         compact: itemCompact,
       }),
     );
+    marker = nextMarker;
   }
 
   return createListBlock({
@@ -515,8 +521,6 @@ function interruptsParagraph(line: string) {
 
 // --- Low-level line utilities ---
 // Line helpers shared by several readers or the paragraph-interrupt predicate.
-// Cursor-bound helpers (`currentLine`, `isBlankLine`) live in `./index`, since
-// the table parser shares them.
 
 function countIndent(line: string) {
   let indent = 0;

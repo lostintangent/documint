@@ -1,10 +1,10 @@
 import { indexedTextEntries } from "@test/editor/helpers";
 import { describe, expect, test } from "bun:test";
 import { createLayoutCache } from "@/editor/layout/state/cache";
-import { CODE_BLOCK_BACKGROUND_PADDING_Y } from "@/editor";
 import { createDocumentIndex, insertLineBreak, toggleMark } from "@/editor/state";
 import { spliceText } from "@/editor/state/reducer/text";
 import {
+  CODE_BLOCK_BACKGROUND_PADDING_Y,
   measureCaretTarget,
   resolveTaskCheckboxBounds,
   type DocumentLayout,
@@ -325,6 +325,16 @@ describe("Block gaps", () => {
       );
     },
   );
+  test("extends a block over the gap below it, but not an inert divider", () => {
+    const layout = measureLayoutSlice(setup("# Heading\n\n---\n\nbeta\n").documentIndex, {
+      width: 420,
+    });
+    const [heading, divider, paragraph] = layout.blocks;
+
+    expect(heading!.bottom).toBe(divider!.top);
+    expect(divider!.bottom).toBe(divider!.top + layout.options.lineHeight);
+    expect(paragraph!.top).toBeGreaterThan(divider!.bottom);
+  });
 });
 
 describe("Block slices and tables", () => {

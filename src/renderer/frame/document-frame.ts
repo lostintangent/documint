@@ -1,7 +1,11 @@
 import type { EditorCommentRange, EditorPresence } from "@/editor/anchors";
 import type { EditorLayoutState, LayoutRect, MetadataLayout } from "@/editor/layout";
 import { findVisibleBlockRange, findVisibleLineRange } from "@/editor/layout";
-import type { EditorState, NormalizedEditorSelection } from "@/editor/state";
+import {
+  resolveIndexedBlock,
+  type EditorState,
+  type NormalizedEditorSelection,
+} from "@/editor/state";
 import type { TextDecorationIndex } from "@/editor/text/decorations";
 import { emptyDocumentResources, type DocumentResources } from "@/editor/resources";
 import type { ResolvedEditorTheme } from "../theme";
@@ -13,18 +17,18 @@ import {
 } from "../effects";
 import { collectMany } from "../effects/kinds";
 import { resolveCodeBlockSurfaces, type CodeBlockSurfaceFrame } from "./chrome/code-blocks";
-import { resolveDividerRules } from "./chrome/divider-rules";
 import {
   resolveBlockquoteRuleFrames,
+  resolveDividerRules,
   resolveHeadingRules,
   type BlockquoteRuleFrame,
 } from "./chrome/rules";
 import {
   resolveActiveTableCellGeometry,
   resolveTableCellChrome,
-  type ActiveTableCellGeometryFrame,
   type BandedGeometryFrame,
   type TableCellChromeFrame,
+  type TableCellGeometryFrame,
 } from "./chrome/table";
 import {
   createDocumentChangeResolver,
@@ -73,12 +77,10 @@ export function createDocumentFrame(
     activeTableCellGeometry: resolveActiveTableCellGeometry({
       activeBlockPath: options.activeBlockPath,
       activePath: options.activePath,
-      blockFlashes: effects.blockFlashes,
       cells: tableCells,
     }),
     codeBlockSurfaces: resolveCodeBlockSurfaces({
       activeBlockPath: options.activeBlockPath,
-      blockFlashes: effects.blockFlashes,
       editorState,
       layout,
       resolveDocumentChange,
@@ -147,7 +149,13 @@ export function createDocumentFrame(
   }
 
   return {
-    activeBlockChangedEffect: resolveActiveBlockChangedEffectFrame(lines, chrome),
+    activeBlockChangedEffect: resolveActiveBlockChangedEffectFrame(
+      editorState,
+      options.activeBlockPath,
+      effects.blockFlashes,
+      lines,
+      chrome,
+    ),
     ambientTime,
     effects: effects.rendererEffects,
     hasDocumentChangeHighlights,
@@ -209,8 +217,8 @@ export type DocumentFrame = {
   readonly viewport: LayoutRect;
 };
 
-export type DocumentFrameChrome = {
-  readonly activeTableCellGeometry: ActiveTableCellGeometryFrame | null;
+type DocumentFrameChrome = {
+  readonly activeTableCellGeometry: TableCellGeometryFrame | null;
   readonly blockquoteRules: ReadonlyMap<string, BlockquoteRuleFrame>;
   readonly codeBlockSurfaces: readonly CodeBlockSurfaceFrame[];
   readonly dividerRules: readonly LayoutRect[];
@@ -230,51 +238,41 @@ export type ActiveBlockChangedEffectFrame = {
   readonly geometry: BandedGeometryFrame;
 };
 
+// The flash covers the active block's tint geometry: its table cell, its code
+// surface, or the tint bands of its visible lines.
 function resolveActiveBlockChangedEffectFrame(
+  editorState: EditorState,
+  activeBlockPath: string | null,
+  blockFlashes: ReadonlyMap<string, BlockFlashFrame>,
   lines: readonly DocumentFrameLine[],
   { activeTableCellGeometry, codeBlockSurfaces }: DocumentFrameChrome,
 ): ActiveBlockChangedEffectFrame | null {
-  if (activeTableCellGeometry?.activeFlash) {
-    return {
-      activeFlash: activeTableCellGeometry.activeFlash,
-      geometry: activeTableCellGeometry,
-    };
-  }
-
-  for (const { activeBlockBackground } of codeBlockSurfaces) {
-    if (activeBlockBackground?.activeFlash) {
-      return {
-        activeFlash: activeBlockBackground.activeFlash,
-        geometry: { bands: [activeBlockBackground.rect], rect: activeBlockBackground.rect },
-      };
-    }
-  }
-
-  const bands: LayoutRect[] = [];
-  let activeFlash: BlockFlashFrame | null = null;
-
-  for (const line of lines) {
-    const background = line.activeBlockBackground;
-
-    if (!background?.activeFlash) {
-      continue;
-    }
-
-    activeFlash ??= background.activeFlash;
-    bands.push(background.rect);
-  }
-
-  if (!activeFlash) {
+  if (!activeBlockPath) {
     return null;
   }
 
-  return {
-    activeFlash,
-    geometry: {
-      bands,
-      rect: unionRects(bands),
-    },
-  };
+  const activeFlash = blockFlashes.get(activeBlockPath);
+
+  // A stale layout can still carry lines for a block the document no longer has.
+  if (!activeFlash || !resolveIndexedBlock(editorState.documentIndex, activeBlockPath)) {
+    return null;
+  }
+
+  if (activeTableCellGeometry) {
+    return { activeFlash, geometry: activeTableCellGeometry };
+  }
+
+  const surfaceTint = codeBlockSurfaces.find(
+    (surface) => surface.activeBlockBackground,
+  )?.activeBlockBackground;
+
+  if (surfaceTint) {
+    return { activeFlash, geometry: { bands: [surfaceTint.rect], rect: surfaceTint.rect } };
+  }
+
+  const bands = lines.flatMap((line) => line.activeBlockBackground?.rect ?? []);
+
+  return bands.length > 0 ? { activeFlash, geometry: { bands, rect: unionRects(bands) } } : null;
 }
 
 function unionRects(rects: readonly LayoutRect[]): LayoutRect {

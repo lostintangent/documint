@@ -1,9 +1,8 @@
 import type { Block } from "@/document";
-import type { DocumentIndex, IndexedTableCell } from "../index/types";
+import type { DocumentIndex } from "../index/types";
 import {
   resolveIndexedText,
   resolveIndexedBlockContainingPath,
-  resolveIndexedTextInlines,
   resolveIndexedTableCell,
 } from "../index/query";
 import { normalizeSelection, type EditorSelection, type EditorSelectionPoint } from "../selection";
@@ -17,10 +16,9 @@ import type { LeafTrimTarget } from "./blocks";
 export type FragmentEndpoint = LeafTrimTarget & {
   path: string;
   root: Block;
-  tableCell: IndexedTableCell | null;
 };
 
-export type FragmentRange = {
+type FragmentRange = {
   collapsed: boolean;
   end: FragmentEndpoint;
   start: FragmentEndpoint;
@@ -52,7 +50,6 @@ function resolveFragmentEndpoint(
 
   return {
     indexedBlock,
-    inlines: resolveIndexedTextInlines(indexedText),
     offset,
     path,
     root: documentIndex.document.blocks[indexedBlock.rootIndex]!,

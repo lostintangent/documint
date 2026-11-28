@@ -2,7 +2,7 @@ import type { BandedGeometryFrame } from "../frame/chrome/table";
 
 type HighlightFillStyle = string | CanvasGradient | CanvasPattern;
 
-export type HighlightPaintStyle = {
+type HighlightPaintStyle = {
   borderColor?: HighlightFillStyle;
   fill: HighlightFillStyle;
   opacity?: number;

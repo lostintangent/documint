@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolvePointerPointInScrollContainer } from "@/component/lib/pointer";
+import { resolvePointerPointInScrollContainer } from "@/component/hooks/useViewport";
 
 test("resolves document-space points from the scroll container", () => {
   const point = resolvePointerPointInScrollContainer(

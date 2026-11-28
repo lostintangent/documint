@@ -30,7 +30,7 @@ import {
   resolveCaretHitTestX,
   type DocumentLayout,
 } from "@/editor/layout";
-import { resolveEditorHitAtPoint } from "@/editor/navigation";
+import { resolveEditorHitAtPoint } from "@/editor/navigation/hit";
 import { createLayoutCache } from "@/editor";
 import type { BenchmarkFixtures } from "../fixtures";
 import {

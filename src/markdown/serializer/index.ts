@@ -6,12 +6,11 @@
  */
 
 import type { Document, Fragment } from "@/document";
+import { serializeCommentAppendix } from "../comments";
 import { serializeMetadataPreamble } from "../front-matter";
-import { commentDirectiveName, lineFeed, type MarkdownOptions } from "../shared";
-import { blockSeparator, renderDirective, serializeBlocks } from "./blocks";
+import { lineFeed, type MarkdownOptions } from "../shared";
+import { blockSeparator, serializeBlocks } from "./blocks";
 import { serializeInlines } from "./inlines";
-
-export { serializeBlocks } from "./blocks";
 
 /**
  * Serializes a full document, including metadata and trailing comment
@@ -57,7 +56,7 @@ export function serializeDocument(document: Document, options: MarkdownOptions =
   return result.endsWith(lineFeed) ? result : `${result}${lineFeed}`;
 }
 
-export function serializeFragment(fragment: Fragment): string {
+export function serializeFragment(fragment: Fragment, options: MarkdownOptions = {}): string {
   switch (fragment.kind) {
     case "text":
       return fragment.text;
@@ -66,24 +65,6 @@ export function serializeFragment(fragment: Fragment): string {
       return serializeInlines(fragment.inlines);
 
     case "blocks":
-      return serializeBlocks(fragment.blocks);
+      return serializeBlocks(fragment.blocks, options);
   }
-}
-
-// The trailing comment appendix is markdown-only: comment threads have no
-// generic representation outside markdown persistence.
-export function serializeCommentAppendix(comments: Document["comments"]) {
-  if (comments.length === 0) {
-    return "";
-  }
-
-  return renderDirective({
-    attributes: "",
-    body: JSON.stringify(comments.map(serializeCommentThread), null, 2),
-    name: commentDirectiveName,
-  });
-}
-
-function serializeCommentThread({ id: _id, ...thread }: Document["comments"][number]) {
-  return thread;
 }

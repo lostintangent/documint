@@ -154,7 +154,10 @@ export function Playground() {
     return { ...activeTheme, fontSize };
   }, [activeTheme, fontSize]);
 
-  const mentionUsers = users.some((user) => user.id === demoUser.id) ? users : [demoUser, ...users];
+  const mentionUsers = useMemo(
+    () => (users.some((user) => user.id === demoUser.id) ? users : [demoUser, ...users]),
+    [users],
+  );
 
   const handleFixtureChange = (nextFixtureId: string) => {
     const nextFixture = fixtureOptions.find((candidate) => candidate.id === nextFixtureId);

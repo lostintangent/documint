@@ -21,7 +21,7 @@ type VirtualizedViewport = {
   top: number;
 };
 
-export type VirtualizedLayoutSlice = {
+type VirtualizedLayoutSlice = {
   estimatePathBounds: (path: string) => { bottom: number; top: number } | null;
   layout: DocumentLayout;
 };

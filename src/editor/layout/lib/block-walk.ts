@@ -3,12 +3,10 @@
 import { isContainerBlock, isInertBlock, type DocumentIndex } from "../../state";
 import { resolveBlockGap } from "./block-spacing";
 
-export type LayoutBlockWalkEntry = {
+type LayoutBlockWalkEntry = {
   gapBefore: number;
   indexedBlock: DocumentIndex["blocks"][number];
   isInert: boolean;
-  previousLaidOutBlock: DocumentIndex["blocks"][number] | null;
-  previousLaidOutBlockIsInert: boolean;
 };
 
 export function* walkLayoutBlocks(
@@ -26,8 +24,6 @@ export function* walkLayoutBlocks(
   for (const indexedBlock of layoutBlocks) {
     if (isContainerBlock(indexedBlock)) continue;
 
-    const isInert = isInertBlock(indexedBlock);
-
     yield {
       gapBefore:
         previousLaidOutBlock === null
@@ -39,10 +35,7 @@ export function* walkLayoutBlocks(
               blockGap,
             ),
       indexedBlock,
-      isInert,
-      previousLaidOutBlock,
-      previousLaidOutBlockIsInert:
-        previousLaidOutBlock !== null && isInertBlock(previousLaidOutBlock),
+      isInert: isInertBlock(indexedBlock),
     };
 
     previousLaidOutBlock = indexedBlock;

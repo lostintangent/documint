@@ -1,4 +1,4 @@
-// Type vocabulary and shared resolver for the leaf system. Document leaves
+// Type vocabulary and shared resolvers for the leaf system. Document leaves
 // are contextual surfaces anchored to editor layout geometry. Fixed leaves
 // are viewport chrome and do not extend `DocumentAnchorTarget`.
 //
@@ -15,6 +15,7 @@ import {
   isCanvasDirectActivationTarget,
   type EditorCommentState,
   type EditorHoverTarget,
+  type EditorPresence,
   type EditorSelectionPoint,
   type EditorSelectionRange,
   type SelectionFormatting,
@@ -204,4 +205,8 @@ export function resolveContextualLeaf(
     title: target.title,
     url: target.url,
   };
+}
+
+export function resolvePresenceName(presence: EditorPresence) {
+  return (presence.fullName ?? presence.username).trim() || "Presence";
 }

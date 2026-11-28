@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Sparkles } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createCommentThread, markCommentThreadAsResolved, type CommentThread } from "@/document";
 import type { EditorPresence } from "@/editor";
@@ -9,14 +10,14 @@ import { parseDocument } from "@/markdown";
 const noop = () => {};
 
 describe("AnnotationLeaf", () => {
-  test("keeps read-only review chrome commentable while disabling formatting", () => {
+  test("keeps read-only review chrome and host actions while disabling formatting", () => {
     const store = createStore(parseDocument("alpha\n"));
     const html = renderToStaticMarkup(
       <DocumintStoreProvider store={store}>
         <AnnotationLeaf
+          actions={[{ icon: Sparkles, label: "Rewrite", onClick: noop }]}
           canMutateComments={true}
           formatting={{ marks: [], supported: true }}
-          link={null}
           mode="create"
           onCreateThread={noop}
           readOnly={true}
@@ -29,6 +30,7 @@ describe("AnnotationLeaf", () => {
     expect(isButtonDisabled(html, "Bold")).toBe(true);
     expect(isButtonDisabled(html, "Italic")).toBe(true);
     expect(isButtonDisabled(html, "More formatting")).toBe(true);
+    expect(html).toContain('aria-label="Rewrite"');
   });
 
   test("pulses comment presence for unresolved threads", () => {

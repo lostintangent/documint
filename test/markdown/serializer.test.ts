@@ -14,8 +14,9 @@ import {
   type Inline,
   type MetadataValue,
 } from "@/document";
-import { parseDocument, serializeDocument, serializeMetadataPreamble } from "@/markdown";
-import { serializeCommentAppendix } from "@/markdown/serializer";
+import { parseDocument, serializeDocument } from "@/markdown";
+import { serializeCommentAppendix } from "@/markdown/comments";
+import { serializeMetadataPreamble } from "@/markdown/front-matter";
 import { expectBlockAt, expectInlineAt } from "../document/helpers";
 import { commentedParagraphMarkdown, expectRoundTrip, expectStableRoundTrip } from "./helpers";
 

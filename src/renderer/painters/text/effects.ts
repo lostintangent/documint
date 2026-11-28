@@ -5,15 +5,12 @@
 // line, and paints its overlay. All three sit on top of the settled text
 // runs so they paint last in the foreground sub-pipeline.
 
-import { splitGraphemes } from "@/editor/text/graphemes";
 import { resolveFontMetrics } from "@/editor/text/measure";
-import { collectRangeBoundaries, rangeOverlapsSegment } from "@/editor/text/ranges";
 import type { DocumentFrameLine } from "@/renderer/frame";
-import { isTextRunSegment } from "@/renderer/frame/line/text-segments";
 import { resolveLineSegmentBounds } from "@/renderer/frame/line/text-geometry";
-import type { EffectEnvironment, PaintEffect, TextDeletedEffectContext } from "../../effects";
+import type { EffectEnvironment, PaintEffect } from "../../effects";
 import { fadeCanvasColor } from "../../effects/colors";
-import { paintClippedTextOverlay } from "./glyphs";
+import { forEachTextRangeSpan, paintClippedTextOverlay } from "./glyphs";
 
 const textPulseBaseRadius = 4;
 const textPulseRadiusGrowth = 4;
@@ -25,88 +22,48 @@ export function paintTextHighlights(
   environment: EffectEnvironment & { paintEffect: PaintEffect },
 ) {
   const { context, paintEffect, theme } = environment;
-  const { layoutLine, textHighlights } = lineFrame;
+  const { layoutLine } = lineFrame;
 
-  if (textHighlights.length === 0) {
-    return;
-  }
-
-  for (const textSegment of lineFrame.segments) {
-    if (!isTextRunSegment(textSegment) || textSegment.text.length === 0) {
-      continue;
-    }
-
-    const highlightBoundaries = collectRangeBoundaries(
-      textSegment.start,
-      textSegment.end,
-      textHighlights,
-    ).filter((offset) => isTextGraphemeBoundary(textSegment.text, textSegment.start, offset));
-
-    if (
-      highlightBoundaries.length <= 2 &&
-      !textHighlights.some((highlight) =>
-        rangeOverlapsSegment(highlight, textSegment.start, textSegment.end),
-      )
-    ) {
-      continue;
-    }
-
-    context.font = textSegment.font;
-
-    for (let index = 0; index < highlightBoundaries.length - 1; index += 1) {
-      const highlightStart = highlightBoundaries[index]!;
-      const highlightEnd = highlightBoundaries[index + 1]!;
-      const activeHighlight = textHighlights.find((highlight) =>
-        rangeOverlapsSegment(highlight, highlightStart, highlightEnd),
-      );
-
-      if (!activeHighlight) {
-        continue;
-      }
-
-      const alpha = 1 - activeHighlight.progress;
+  forEachTextRangeSpan(
+    context,
+    lineFrame,
+    lineFrame.textHighlights,
+    (textSegment, highlight, left, right) => {
+      const alpha = 1 - highlight.progress;
 
       // Near-transparent overlays are visually indistinguishable from settled
       // text, so skip the extra clipped full-run redraw at the fade tail.
       if (alpha <= textHighlightMinimumVisibleAlpha) {
-        continue;
+        return;
       }
 
-      const { left: highlightLeft, right: highlightRight } = resolveLineSegmentBounds(
-        layoutLine,
-        lineFrame.textLeft,
-        highlightStart,
-        highlightEnd,
-      );
-      const width = Math.max(0, highlightRight - highlightLeft);
-
       paintEffect(
-        activeHighlight,
+        highlight,
         {
           anchor: {
-            x: highlightLeft,
+            x: left,
             y: textSegment.baseline,
           },
-          contentKind: activeHighlight.contentKind,
-          progress: activeHighlight.progress,
-          text: activeHighlight.text,
+          contentKind: highlight.contentKind,
+          progress: highlight.progress,
+          text: highlight.text,
         },
         ({ context }) => {
           paintClippedTextOverlay(context, {
             alpha,
             color: theme.insertHighlightText,
             height: layoutLine.height,
-            left: highlightLeft,
+            left,
             text: textSegment.text,
             textBaseline: textSegment.baseline,
             textLeft: textSegment.left,
             top: layoutLine.top,
-            width,
+            width: Math.max(0, right - left),
           });
         },
       );
-    }
-  }
+    },
+  );
 }
 
 export function paintTextFades(
@@ -142,20 +99,12 @@ export function paintTextFades(
         text: fade.text,
         textBaseline: lineFrame.textBaseline,
       },
-      paintDefaultTextDeleted,
+      ({ color, context, left, text, textBaseline }) => {
+        context.fillStyle = color;
+        context.fillText(text, left, textBaseline);
+      },
     );
   }
-}
-
-function paintDefaultTextDeleted({
-  color,
-  context,
-  left,
-  text,
-  textBaseline,
-}: TextDeletedEffectContext) {
-  context.fillStyle = color;
-  context.fillText(text, left, textBaseline);
 }
 
 export function paintTextPulses(
@@ -205,26 +154,4 @@ export function paintTextPulses(
       },
     );
   }
-}
-
-function isTextGraphemeBoundary(text: string, startOffset: number, offset: number) {
-  const localOffset = offset - startOffset;
-
-  if (localOffset <= 0 || localOffset >= text.length) {
-    return true;
-  }
-
-  let cursor = 0;
-
-  for (const grapheme of splitGraphemes(text)) {
-    cursor += grapheme.length;
-    if (cursor === localOffset) {
-      return true;
-    }
-    if (cursor > localOffset) {
-      return false;
-    }
-  }
-
-  return false;
 }

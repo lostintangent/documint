@@ -26,4 +26,4 @@ The table toolbar anchors to the active cell's bottom border, so it hides while 
 - `anchors/` owns the document-anchor and viewport-anchor placement shells, the reactive `DocumentLeafAnchor` that measures the active document leaf against rendered layout, and the viewport fitting helpers they share.
 - `OverlayPortal.tsx` owns the shadow-root portal, overlay stylesheet injection, and theme-variable bridge for all portaled overlay UI.
 - `PresenceIndicator.tsx` owns the compact presence pills rendered by `ViewportAnchor`.
-- `styles.css` owns the Tailwind source that the `@macros/overlay-styles` Bun macro compiles at bundle time for `OverlayPortal`. Hot reload keeps serving the old output, so restart the dev server after editing it.
+- `styles.css` owns the Tailwind source that the `@macros/bundle` Bun macro compiles at bundle time for `OverlayPortal`. Hot reload keeps serving the old output, so restart the dev server after editing it.

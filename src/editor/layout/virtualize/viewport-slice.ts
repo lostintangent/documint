@@ -6,7 +6,7 @@
 
 import type { DocumentResources } from "@/editor/resources";
 import { resolveIndexedBlock, type DocumentIndex } from "../../state";
-import type { LayoutCache, VirtualLayout } from "../state/cache";
+import { cacheMeasuredContainerHeight, type LayoutCache, type VirtualLayout } from "../state/cache";
 import { resolveBlockPaddingY } from "../lib/code-block";
 import { resolveBlockContentMetrics, resolveBlockSurfaceLeft } from "../lib/content-metrics";
 import type { DocumentLayoutOptions } from "../lib/options";
@@ -14,11 +14,11 @@ import type { DocumentLayout } from "../measure";
 import { resolveTableColumnMetrics } from "../measure/table";
 import {
   resolveBlockTypography,
+  resolveTextMeasurementKey,
   type BlockTypography,
   type LayoutTextInput,
 } from "../measure/text";
 import { resolveBlockLayoutTextInput, tableCellLayoutTextInput } from "../measure/text-input";
-import { cacheMeasuredHeight } from "./height-estimate";
 
 // Widens an entry range to whole blocks so a table is never measured in part.
 // Entries are in block order, and only tables own more than one.
@@ -141,5 +141,9 @@ function cacheMeasuredContainer(
     height += layout.lines[index]!.height;
   }
 
-  cacheMeasuredHeight(cache, input, availableWidth, typography, resources, height);
+  cacheMeasuredContainerHeight(
+    cache,
+    resolveTextMeasurementKey(input, availableWidth, typography, resources),
+    height,
+  );
 }

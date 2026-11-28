@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import type { EditorTheme, ResolvedEditorTheme } from "@/renderer";
-import { darkTheme, lightTheme, resolveEditorTheme } from "../lib/themes";
+import { darkTheme, lightTheme, resolveEditorTheme } from "@/renderer";
 import { useMediaQuery } from "./useMediaQuery";
 
 export function useTheme(theme?: EditorTheme) {

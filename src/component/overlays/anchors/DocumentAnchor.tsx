@@ -20,12 +20,16 @@ import {
 } from "react";
 import { equalShallowObject } from "../../store/core/equality";
 import { OverlayPortal } from "../OverlayPortal";
-import { getVisualViewportMetrics, resolveHorizontalOffset } from "./placement";
+import {
+  getVisualViewportMetrics,
+  resolveHorizontalOffset,
+  resolveVerticalPlacement,
+} from "./placement";
 import type { DocumentAnchorResolution } from "../leaves/core/shared";
 
 // Pixel height of the hover bridge. JS-owned: written inline as
 // `--leaf-bridge-height` so overlays/styles.css has one source of truth.
-export const LEAF_BRIDGE_HEIGHT = 12;
+const LEAF_BRIDGE_HEIGHT = 12;
 
 type DocumentAnchorProps = {
   anchor: DocumentAnchorResolution;
@@ -190,8 +194,6 @@ function measurePlacement(
   // Convert to visible-viewport relative to ask where the shell fits.
   const anchorViewportLeft = position.left - window.scrollX - viewport.offsetLeft;
   const anchorViewportTop = position.top - window.scrollY - viewport.offsetTop;
-  const spaceBelow = viewport.height - anchorViewportTop;
-  const verticalGap = LEAF_BRIDGE_HEIGHT + anchor.paddingY;
 
   return {
     horizontalOffset: resolveHorizontalOffset({
@@ -200,6 +202,9 @@ function measurePlacement(
     }),
     left: position.left,
     top: position.top,
-    verticalPlacement: shellSize.height + verticalGap > spaceBelow ? "above" : "below",
+    verticalPlacement: resolveVerticalPlacement({
+      anchorViewportTop,
+      floatingHeight: shellSize.height + LEAF_BRIDGE_HEIGHT + anchor.paddingY,
+    }),
   };
 }

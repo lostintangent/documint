@@ -32,7 +32,7 @@ describe("decoration root result reconciliation", () => {
       block: sourceBlock,
     };
 
-    const next = reconcileDecorationRootResults(state, new Map(), [result]);
+    const next = reconcileDecorationRootResults(state.documentIndex, new Map(), [result]);
 
     expect(next).not.toBeNull();
     expect([...next!.values()]).toEqual([
@@ -47,7 +47,7 @@ describe("decoration root result reconciliation", () => {
         },
       ],
     ]);
-    expect(reconcileDecorationRootResults(state, next!, [result])).toBeNull();
+    expect(reconcileDecorationRootResults(state.documentIndex, next!, [result])).toBeNull();
   });
 
   test("drops stale decoration results when the root source changed", () => {
@@ -70,7 +70,9 @@ describe("decoration root result reconciliation", () => {
       block: document.blocks[0]!,
     };
 
-    expect(reconcileDecorationRootResults(changedState, previous, [result])).toBeNull();
+    expect(
+      reconcileDecorationRootResults(changedState.documentIndex, previous, [result]),
+    ).toBeNull();
   });
 
   test("maps table cell range paths to table cell decoration entries", () => {
@@ -95,7 +97,7 @@ describe("decoration root result reconciliation", () => {
       block: sourceBlock,
     };
 
-    const next = reconcileDecorationRootResults(state, new Map(), [result]);
+    const next = reconcileDecorationRootResults(state.documentIndex, new Map(), [result]);
 
     expect(next).toEqual(
       new Map([

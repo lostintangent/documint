@@ -22,6 +22,7 @@ import {
   resolveIndexedBlock,
   resolveMetadataField,
   resolveInlinesAtPath,
+  type DocumentIndex,
   type EditorSelectionPoint,
   type EditorState,
   type IndexedInline,
@@ -300,12 +301,12 @@ export function resolveHoverTarget(
 
 // Resolves what user-actionable target sits at a given document offset.
 export function resolveTargetAtOffset(
-  state: EditorState,
+  documentIndex: DocumentIndex,
   path: string,
   offset: number,
   commentRanges: readonly EditorCommentRange[],
 ): EditorHoverTarget | null {
-  const inlines = resolveInlinesAtPath(state.documentIndex, path);
+  const inlines = resolveInlinesAtPath(documentIndex, path);
 
   if (!inlines) {
     return null;
@@ -341,7 +342,11 @@ function resolveTaskToggleAtPoint(
   state: EditorState,
   point: { x: number; y: number },
 ): EditorHoverTarget | null {
-  const line = resolveInteractiveLineAtPoint(layout, point);
+  const line = layout.lines.find(
+    (entry) =>
+      point.y >= entry.top - CHECKBOX_HIT_PADDING &&
+      point.y <= entry.top + entry.height + CHECKBOX_HIT_PADDING,
+  );
 
   if (!line) {
     return null;
@@ -457,27 +462,6 @@ function resolveCommentThreadIndexAtPoint(
   }
 
   return null;
-}
-
-function resolveInteractiveLineAtPoint(
-  layout: DocumentLayout,
-  point: { x: number; y: number },
-): LayoutLine | null {
-  return (
-    layout.lines.find(
-      (entry) =>
-        point.y >= entry.top - CHECKBOX_HIT_PADDING &&
-        point.y <= entry.top + entry.height + CHECKBOX_HIT_PADDING,
-    ) ??
-    layout.lines
-      .filter((entry) => Math.abs(point.y - (entry.top + entry.height / 2)) <= 10)
-      .sort(
-        (left, right) =>
-          Math.abs(point.y - (left.top + left.height / 2)) -
-          Math.abs(point.y - (right.top + right.height / 2)),
-      )[0] ??
-    null
-  );
 }
 
 function pointInRect(

@@ -21,7 +21,6 @@ export type CompletionLeafProps = {
 };
 
 export type CompletionController = {
-  activeIndex: number;
   handleBeforeInput: (event: CompletionBeforeInputEvent) => boolean;
   handleKeyDown: (event: CompletionKeyboardEvent) => boolean;
   leafProps: CompletionLeafProps | null;
@@ -169,7 +168,6 @@ export function useCompletions<TCompletion extends ActiveCompletion>({
       : null;
 
   return {
-    activeIndex: effectiveActiveIndex,
     handleBeforeInput,
     handleKeyDown,
     leafProps,

@@ -1,4 +1,4 @@
-export type VisualViewportMetrics = {
+type VisualViewportMetrics = {
   height: number;
   offsetLeft: number;
   offsetTop: number;
@@ -30,4 +30,19 @@ export function resolveHorizontalOffset({
     -anchorViewportLeft,
     Math.min(0, viewport.width - anchorViewportLeft - floatingWidth),
   );
+}
+
+// `anchorViewportTop` is where the floating element starts when placed below,
+// relative to the visual viewport's top edge. `floatingHeight` includes the
+// gap between the anchor and the floating element.
+export function resolveVerticalPlacement({
+  anchorViewportTop,
+  floatingHeight,
+}: {
+  anchorViewportTop: number;
+  floatingHeight: number;
+}): "above" | "below" {
+  const viewport = getVisualViewportMetrics();
+
+  return floatingHeight > viewport.height - anchorViewportTop ? "above" : "below";
 }

@@ -64,7 +64,7 @@ draft: true
     expect(findOverlapRangeMismatches(layout, 0.5)).toEqual([]);
   });
 
-  test("cover exactly the table rows that overlap each window, past rows without cells", () => {
+  test("cover exactly the table rows that overlap each window", () => {
     const state = setup(straddlingTableFixture);
     const layout = measureLayoutSlice(
       state.documentIndex,
@@ -73,10 +73,8 @@ draft: true
       createResources({ images: { [tallImageUrl]: { height: 600, width: 200 } } }),
     );
     const table = state.documentIndex.blocks.find((block) => block.kind === "cells")!;
-    const [header, imageRow, shortRow] = table.tableCellRows;
-    // Column deletion can leave a row without cells, which has no bounds of its own.
-    const rows = [[], header!, [], imageRow!, shortRow!, []];
-    const rowBounds = (row: (typeof rows)[number]) => layout.pathBounds.get(row[0]?.path ?? "");
+    const rows = table.tableCellRows;
+    const rowBounds = (row: (typeof rows)[number]) => layout.pathBounds.get(row[0]!.path);
     const mismatches: string[] = [];
 
     for (let top = -24; top < layout.height + 24; top += 1) {

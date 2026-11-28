@@ -10,7 +10,6 @@ export {
   isCanvasDirectActivationTarget,
   resolveEditorSearchMatches,
   resolveHoverTarget,
-  resolveSelectionPointAt,
   resolveTargetAtOffset,
   resolveWordSelection,
   setSelectionAtPoint,
@@ -19,18 +18,17 @@ export {
   type EditorNavigationMode,
 } from "./navigation";
 
-// Layout — viewport composition (aliased to public names)
+// Layout
 export {
   measureCaretTarget,
   measureVisualCaret,
   measureInlineImageBounds,
   createEditorLayoutState,
-  CODE_BLOCK_BACKGROUND_PADDING_Y,
-  CODE_BLOCK_CONTENT_PADDING_X,
+  hasActiveResourcesInViewport,
   type EditorPoint,
   type EditorLayoutState,
   type CaretTarget,
-  type InlineBounds,
+  type LayoutRect,
 } from "./layout";
 
 export { hasActiveCommentHighlightsInViewport } from "./anchors";
@@ -49,12 +47,9 @@ export { createLayoutCache } from "./layout/state/cache";
 export {
   createResourceIconSignature,
   createResourceReference,
-  hasActiveResourcesInViewport,
-  resolveResource,
   type DocumentImageResource,
   type DocumentResourceIcon,
   type DocumentResourceIconNode,
-  type DocumentResourceIconNodeElement,
   type DocumentResourceProtocol,
   type DocumentResourceReference,
   type DocumentResourceRegistry,
@@ -66,13 +61,11 @@ export {
 export {
   createEditorState,
   getCaretTextContext,
-  getSelectionContext,
   getSelectionFormatting,
   getSelectionRange,
   isMetadataPath,
   isRootIndexedBlock,
   normalizeSelection,
-  readEditorEffects,
   resolveEditorTextAtPath,
   resolveIndexedBlock,
   resolveIndexedBlockContainingPath,
@@ -88,7 +81,6 @@ export {
   type EditorSelectionRange,
   type EditorState,
   type NormalizedEditorSelection,
-  type SelectionContext,
   type SelectionFormatting,
 } from "./state";
 
@@ -107,5 +99,4 @@ export {
   type EditorCommentRange,
   type EditorCommentState,
   type EditorPresence,
-  type EditorPresenceViewport,
 } from "./anchors";

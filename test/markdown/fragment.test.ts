@@ -89,4 +89,12 @@ describe("serializeFragment", () => {
       expect(serializeFragment(fragment)).toBe(expected);
     },
   );
+
+  test("pads table columns when asked, as leaf previews of tables do", () => {
+    const fragment = parseFragment("| Name | Status |\n| --- | --- |\n| Comments | durable |\n");
+
+    expect(serializeFragment(fragment, { padTableColumns: true })).toBe(
+      "| Name     | Status  |\n| -------- | ------- |\n| Comments | durable |",
+    );
+  });
 });

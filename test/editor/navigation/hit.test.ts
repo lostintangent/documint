@@ -11,13 +11,12 @@ import {
 } from "@/editor";
 import { addComment, createEditorState, metadataValuePath } from "@/editor/state";
 import { measureCaretTarget } from "@/editor/layout";
+import { resolveTargetAtOffset, resolveWordSelection } from "@/editor/navigation";
 import {
+  resolveDragFocus,
   resolveEditorHitAtPoint,
   resolveSelectionPointAt,
-  resolveTargetAtOffset,
-  resolveWordSelection,
-} from "@/editor/navigation";
-import { resolveDragFocus } from "@/editor/navigation/hit";
+} from "@/editor/navigation/hit";
 import { measureLayoutSlice } from "@/editor/layout/measure";
 import { parseDocument } from "@/markdown";
 import { createResources, getPath, getPathByType, setup } from "../helpers";
@@ -510,9 +509,9 @@ test("resolves a linked image's link from either half and from a caret on either
     ).toMatchObject(ciLink);
   }
 
-  expect(resolveTargetAtOffset(state, path, image.start, [])).toMatchObject(ciLink);
-  expect(resolveTargetAtOffset(state, path, image.end, [])).toMatchObject(ciLink);
-  expect(resolveTargetAtOffset(state, path, docs.start, [])).toBeNull();
+  expect(resolveTargetAtOffset(state.documentIndex, path, image.start, [])).toMatchObject(ciLink);
+  expect(resolveTargetAtOffset(state.documentIndex, path, image.end, [])).toMatchObject(ciLink);
+  expect(resolveTargetAtOffset(state.documentIndex, path, docs.start, [])).toBeNull();
 });
 
 test("resolves resource hover targets from registered resource inlines", () => {

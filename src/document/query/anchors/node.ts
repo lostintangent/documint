@@ -2,9 +2,12 @@ import {
   blockPathSiblingIndex,
   getBlockChildren,
   parentBlockPath,
+  tableCellPathContextFromPath,
   type Block,
   type Document,
+  type TableBlock,
   type TableCell,
+  type TableRow,
 } from "../../model";
 import {
   estimateDocumentNodeContentHashCost,
@@ -14,12 +17,7 @@ import {
   resolveTableRowContentHash,
   type DocumentNodeContentHash,
 } from "../content-hash";
-import {
-  createTableCellPathMatch,
-  resolveBlockByPath,
-  resolveTableCellPathMatch,
-  type TableCellPathMatch,
-} from "../paths";
+import { resolveBlockByPath } from "../paths";
 import { visitDocument } from "../visit";
 
 type DocumentBlockAnchor = {
@@ -28,9 +26,6 @@ type DocumentBlockAnchor = {
     readonly hash: DocumentNodeContentHash;
     readonly type: Block["type"];
   };
-  // Paths use `.children` for every container, so the parent type is not
-  // recoverable from `path` alone.
-  readonly parentType?: Block["type"];
   readonly path: string;
   readonly siblings: {
     readonly nextHash?: DocumentNodeContentHash;
@@ -58,20 +53,26 @@ export type DocumentNodeAnchor = DocumentBlockAnchor | DocumentTableCellAnchor;
 
 type DocumentNodeAnchorCandidate = {
   readonly anchor: DocumentNodeAnchor;
-  readonly node: Block | TableCell;
   readonly path: string;
 };
 
 export type DocumentNodeAnchorResolution =
   | {
       readonly anchor: DocumentNodeAnchor;
-      readonly node: Block | TableCell;
       readonly path: string;
       readonly status: "matched";
     }
   | {
       readonly status: "absent" | "ambiguous";
     };
+
+type TableCellContext = {
+  readonly cellIndex: number;
+  readonly path: string;
+  readonly row: TableRow;
+  readonly rowIndex: number;
+  readonly table: TableBlock;
+};
 
 type DocumentNodeAnchorResolveOptions = {
   readonly maxVisitedNodes?: number;
@@ -88,8 +89,16 @@ export function createDocumentNodeAnchor(
     return createBlockAnchor(document, block, path);
   }
 
-  const cellMatch = resolveTableCellPathMatch(document, path);
-  return cellMatch ? createTableCellAnchor(path, cellMatch) : null;
+  const cellPath = tableCellPathContextFromPath(path);
+  const table = cellPath && resolveBlockByPath(document, cellPath.tablePath);
+  if (table?.type !== "table") {
+    return null;
+  }
+
+  const { cellIndex, rowIndex } = cellPath!;
+  const row = table.rows[rowIndex];
+  const cell = row?.cells[cellIndex];
+  return cell ? createTableCellAnchor(cell, { cellIndex, path, row, rowIndex, table }) : null;
 }
 
 // Resolve anchors under one shared visit budget, keyed by
@@ -143,7 +152,6 @@ export function documentNodeAnchorKey(anchor: DocumentNodeAnchor) {
       anchor.node.type,
       anchor.node.hash,
       anchor.path,
-      anchor.parentType ?? "",
       anchor.siblings.previousHash ?? "",
       anchor.siblings.nextHash ?? "",
     ].join(":");
@@ -169,7 +177,6 @@ function createBlockAnchor(document: Document, block: Block, path: string): Docu
       hash: resolveBlockContentHash(block),
       type: block.type,
     },
-    parentType: siblingContext.parent?.type,
     path,
     siblings: {
       nextHash: siblingContext.next ? resolveBlockContentHash(siblingContext.next) : undefined,
@@ -180,24 +187,28 @@ function createBlockAnchor(document: Document, block: Block, path: string): Docu
   };
 }
 
-function createTableCellAnchor(path: string, context: TableCellPathMatch): DocumentTableCellAnchor {
+function createTableCellAnchor(
+  cell: TableCell,
+  { cellIndex, path, row, rowIndex, table }: TableCellContext,
+): DocumentTableCellAnchor {
+  const nextCell = row.cells[cellIndex + 1];
+  const previousCell = row.cells[cellIndex - 1];
+  const nextRow = table.rows[rowIndex + 1];
+  const previousRow = table.rows[rowIndex - 1];
+
   return {
     cells: {
-      nextHash: context.nextCell ? resolveTableCellContentHash(context.nextCell) : undefined,
-      previousHash: context.previousCell
-        ? resolveTableCellContentHash(context.previousCell)
-        : undefined,
+      nextHash: nextCell && resolveTableCellContentHash(nextCell),
+      previousHash: previousCell && resolveTableCellContentHash(previousCell),
     },
     kind: "table-cell",
     node: {
-      hash: resolveTableCellContentHash(context.cell),
+      hash: resolveTableCellContentHash(cell),
     },
     path,
     rows: {
-      nextHash: context.nextRow ? resolveTableRowContentHash(context.nextRow) : undefined,
-      previousHash: context.previousRow
-        ? resolveTableRowContentHash(context.previousRow)
-        : undefined,
+      nextHash: nextRow && resolveTableRowContentHash(nextRow),
+      previousHash: previousRow && resolveTableRowContentHash(previousRow),
     },
   };
 }
@@ -246,7 +257,7 @@ function collectDocumentNodeAnchorCandidates(
       const key = blockAnchorContentKey(block);
       if (pendingContentKeys.has(key)) {
         const anchor = createBlockAnchor(document, block, path);
-        appendCandidate(candidates, key, { anchor, node: block, path });
+        appendCandidate(candidates, key, { anchor, path });
       }
     },
     enterTableCell(cell, context) {
@@ -260,21 +271,8 @@ function collectDocumentNodeAnchorCandidates(
 
       const key = tableCellAnchorContentKey(cell);
       if (pendingContentKeys.has(key)) {
-        const anchor = createTableCellAnchor(
-          context.path,
-          createTableCellPathMatch(
-            context.table,
-            context.row,
-            cell,
-            context.rowIndex,
-            context.cellIndex,
-          ),
-        );
-        appendCandidate(candidates, key, {
-          anchor,
-          node: cell,
-          path: context.path,
-        });
+        const anchor = createTableCellAnchor(cell, context);
+        appendCandidate(candidates, key, { anchor, path: context.path });
       }
     },
   });
@@ -421,10 +419,9 @@ function selectOnlyCandidate<T>(candidates: readonly T[]): T | null {
 
 function createMatchedAnchorResolution({
   anchor,
-  node,
   path,
 }: DocumentNodeAnchorCandidate): DocumentNodeAnchorResolution {
-  return { anchor, node, path, status: "matched" };
+  return { anchor, path, status: "matched" };
 }
 
 function documentNodeAnchorContentKey(anchor: DocumentNodeAnchor) {
@@ -468,7 +465,6 @@ function resolveBlockSiblingContext(document: Document, path: string) {
 
   return {
     next: siblings[siblingIndex + 1] ?? null,
-    parent,
     previous: siblings[siblingIndex - 1] ?? null,
   };
 }

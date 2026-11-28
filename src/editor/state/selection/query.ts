@@ -1,8 +1,7 @@
 // Read-only projections from the current selection. These helpers let UI and
-// command code ask semantic questions like "what block/span is active?"
+// command code ask semantic questions like "what text is under the caret?"
 // without reimplementing path and inline lookup.
 
-import type { Mark } from "@/document";
 import {
   blockContainsBlock,
   compareEditorPositions,
@@ -22,23 +21,6 @@ import {
   type EditorSelectionRange,
   type NormalizedEditorSelection,
 } from "./index";
-
-type SelectionBlockContext = {
-  blockPath: string;
-  depth: number;
-  nodeType: string;
-  text: string;
-};
-
-type SelectionSpanContext =
-  | { kind: "link"; url: string }
-  | { kind: "marks"; marks: Mark[] }
-  | { kind: "none" };
-
-export type SelectionContext = {
-  block: SelectionBlockContext | null;
-  span: SelectionSpanContext;
-};
 
 type CaretTextContext = {
   offset: number;
@@ -87,28 +69,6 @@ export function getCaretTextContext(state: EditorState): CaretTextContext | null
         text,
       }
     : null;
-}
-
-export function getSelectionContext(state: EditorState): SelectionContext {
-  const block = resolveIndexedBlockContainingPath(state.documentIndex, state.selection.anchor.path);
-  const text = resolveEditorTextAtPath(state.documentIndex, state.selection.anchor.path) ?? "";
-  const inline = resolveInlineAtAnchor(state);
-
-  return {
-    block: block
-      ? {
-          blockPath: block.path,
-          depth: block.depth,
-          nodeType: block.block.type,
-          text,
-        }
-      : null,
-    span: inline?.link
-      ? { kind: "link", url: inline.link.url }
-      : inline && inline.node.type === "text" && inline.node.marks.length > 0
-        ? { kind: "marks", marks: inline.node.marks }
-        : { kind: "none" },
-  };
 }
 
 export function resolveImageAtSelection(state: EditorState): IndexedInline | null {

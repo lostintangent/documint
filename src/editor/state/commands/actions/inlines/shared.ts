@@ -3,8 +3,6 @@
 // `InlineContainerReplacement` the reducer can apply.
 import {
   createTableCell as createDocumentTableCell,
-  createRaw,
-  createText,
   defragmentTextInlines,
   rebuildTableBlock,
   rebuildTextBlock,
@@ -12,6 +10,7 @@ import {
   type Inline,
 } from "@/document";
 import { editorInlineTextLength, inlineNodesWithEditorRanges } from "@/editor/text/inline-offsets";
+import { sliceInlineNode } from "../../../reducer/inlines";
 import { target, type PathSelectionTarget } from "../../../selection";
 import type { EditorStateAction } from "../../../types";
 import type { InlineContainer } from "../../context";
@@ -127,53 +126,4 @@ export function spliceInlineNodes(
   }
 
   return defragmentTextInlines(nextNodes);
-}
-
-function sliceInlineNode(node: Inline, startOffset: number, endOffset: number): Inline[] {
-  if (startOffset >= endOffset) {
-    return [];
-  }
-
-  switch (node.type) {
-    case "text": {
-      const slicedText = node.text.slice(startOffset, endOffset);
-      return slicedText.length > 0 ? [createText(slicedText, node.marks)] : [];
-    }
-    case "link": {
-      const children = defragmentTextInlines(
-        sliceInlineChildren(node.children, startOffset, endOffset),
-      );
-      return children.length > 0 ? [{ ...node, children }] : [];
-    }
-    case "raw": {
-      const slicedSource = node.source.slice(startOffset, endOffset);
-      return slicedSource.length > 0
-        ? [createRaw({ originalType: node.originalType, source: slicedSource })]
-        : [];
-    }
-  }
-
-  // References and line breaks are one-offset atoms, so any non-empty slice
-  // covers them whole.
-  return [node];
-}
-
-export function sliceInlineChildren(nodes: Inline[], startOffset: number, endOffset = Infinity) {
-  const sliced: Inline[] = [];
-
-  for (const { node, start, end } of inlineNodesWithEditorRanges(nodes)) {
-    if (endOffset <= start || startOffset >= end) {
-      continue;
-    }
-
-    sliced.push(
-      ...sliceInlineNode(
-        node,
-        Math.max(0, startOffset - start),
-        Math.min(end - start, endOffset - start),
-      ),
-    );
-  }
-
-  return sliced;
 }

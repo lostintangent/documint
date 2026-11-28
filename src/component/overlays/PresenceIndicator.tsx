@@ -15,9 +15,9 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { EditorPresence } from "@/editor";
-import { resolvePresenceName } from "../lib/presence";
 import { clx } from "./leaves/core/lib/clx";
 import { LeafDivider } from "./leaves/core/LeafDivider";
+import { resolvePresenceName } from "./leaves/core/shared";
 
 type PresenceIndicatorProps = {
   onSelect: () => void;

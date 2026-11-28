@@ -1,4 +1,8 @@
 import { resolveInlineImageBounds, type EditorLayoutState, type LayoutRect } from "@/editor/layout";
+import {
+  mentionHorizontalPadding,
+  resourceHorizontalPadding,
+} from "@/editor/layout/measure/inline-reference";
 import type { IndexedInline } from "@/editor/state";
 import { findInlinesInRange } from "@/editor/state";
 import { resolveInlineTextStyle } from "@/editor/text/fonts";
@@ -8,8 +12,6 @@ import {
   type DocumentResourceIcon,
   type DocumentResources,
 } from "@/editor/resources";
-import { mentionHorizontalPadding } from "@/editor/layout/measure/inline-mention";
-import { resourceHorizontalPadding } from "@/editor/layout/measure/inline-resource";
 import type { ResolvedEditorTheme } from "../../theme";
 import { resolveLineSegmentBounds } from "./text-geometry";
 
