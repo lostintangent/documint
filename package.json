@@ -1,6 +1,10 @@
 {
   "name": "@lostintangent/documint",
   "version": "0.2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lostintangent/documint.git"
+  },
   "workspaces": [
     "extensions/*"
   ],
